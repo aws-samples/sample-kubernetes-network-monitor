@@ -1,0 +1,7 @@
+# 可选文件 - 如果客户已有monitoring命名空间，可跳过此文件
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    name: monitoring

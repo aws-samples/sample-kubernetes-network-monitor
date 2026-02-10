@@ -1,0 +1,18 @@
+# 复制此文件为 terraform.tfvars 并修改配置
+
+# AWS区域
+aws_region = "us-west-2"
+
+# 集群名称
+cluster_name = "network-monitor-test"
+
+# Kubernetes版本
+kubernetes_version = "1.28"
+
+# 节点实例类型
+node_instance_types = ["t3.medium"]
+
+# 节点数量配置
+node_desired_size = 3
+node_max_size     = 5
+node_min_size     = 1

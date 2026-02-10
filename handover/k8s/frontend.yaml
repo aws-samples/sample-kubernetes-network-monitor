@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: network-monitor-frontend
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: network-monitor-frontend
+  template:
+    metadata:
+      labels:
+        app: network-monitor-frontend
+    spec:
+      serviceAccountName: network-monitor
+      containers:
+      - name: frontend
+        image: YOUR_ACCOUNT_ID.dkr.ecr.YOUR_REGION.amazonaws.com/network-monitor-frontend:latest
+        imagePullPolicy: Always
+        ports:
+        - name: http-port
+          containerPort: 5000
+        env:
+        - name: AWS_REGION
+          value: "YOUR_AWS_REGION"
+          # Optional: Uncomment to use AKSK instead of IAM role
+        - name: AWS_ACCESS_KEY_ID
+          value: "YOUR_ACCESS_KEY"
+        - name: AWS_SECRET_ACCESS_KEY
+          value: "YOUR_SECRET_KEY"
+        - name: K8S_NAMESPACE
+          value: "YOUR_K8S_NAMESPACE"
+        - name: AWS_AKSK
+          value: "YOUR_AWS_AKSK"
+        - name: LITELLM_ENDPOINT
+          value: "YOUR_LITELLM_ENDPOINT"
+        - name: LLM_MODEL
+          value: "YOUR_LLM_MODEL"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http-port
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http-port
+          initialDelaySeconds: 5
+          periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: network-monitor-frontend-service
+  namespace: monitoring
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 80
+    targetPort: 5000
+    protocol: TCP
+  selector:
+    app: network-monitor-frontend

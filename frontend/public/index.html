@@ -1,0 +1,3642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise K8s Network Monitor</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #111111;
+            --bg-tertiary: #1a1a1a;
+            --bg-card: #1e1e1e;
+            --bg-hover: #252525;
+            --accent-primary: #00d4ff;
+            --accent-secondary: #ff6b35;
+            --accent-success: #00ff88;
+            --accent-warning: #ffaa00;
+            --accent-error: #ff4757;
+            --text-primary: #ffffff;
+            --text-secondary: #b3b3b3;
+            --text-muted: #666666;
+            --border-primary: #333333;
+            --border-secondary: #444444;
+            --glow-primary: 0 0 20px rgba(0, 212, 255, 0.3);
+            --glow-success: 0 0 20px rgba(0, 255, 136, 0.3);
+            --glow-error: 0 0 20px rgba(255, 71, 87, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            min-height: 100vh;
+            background: 
+                radial-gradient(circle at 20% 20%, rgba(0, 212, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 107, 53, 0.1) 0%, transparent 50%),
+                linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+        }
+
+        /* Tab Navigation Styles */
+        .tab-navigation {
+            display: flex;
+            border-bottom: 2px solid var(--border-primary);
+            margin-bottom: 2rem;
+            background: var(--bg-primary);
+        }
+        
+        .tab-button {
+            padding: 1rem 2rem;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-button:hover {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        
+        .tab-button.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+            background: var(--bg-secondary);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* Network Topology Styles */
+        .topology-container {
+            background: var(--bg-primary);
+            border-radius: 8px;
+            padding: 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .topology-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .topology-filters {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        
+        .filter-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+        
+        .filter-select, .filter-input {
+            padding: 0.5rem;
+            border: 1px solid var(--border-primary);
+            border-radius: 4px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+        }
+        
+        .search-box {
+            position: relative;
+            width: 200px;
+        }
+        
+        .search-input {
+            width: 100%;
+            padding: 0.5rem 0.5rem 0.5rem 2rem;
+            border: 1px solid var(--border-primary);
+            border-radius: 4px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+        }
+        
+        .search-icon {
+            position: absolute;
+            left: 0.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+        }
+        
+        .topology-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        
+        .action-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border-primary);
+            border-radius: 4px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .action-btn:hover {
+            background: var(--bg-secondary);
+        }
+        
+        .action-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+        
+        .topology-canvas {
+            width: 100%;
+            height: 700px;
+            border: 1px solid var(--border-primary);
+            border-radius: 8px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            cursor: grab;
+            transition: all 0.3s ease;
+        }
+        
+        .zoom-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            z-index: 10;
+        }
+        
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.9);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        .zoom-btn:hover {
+            background: white;
+            transform: scale(1.1);
+        }
+        
+        .detail-level-indicator {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        
+        .nodegroup-panel {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.95);
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(5px);
+        }
+        
+        .nodegroup-title {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 8px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            color: white;
+        }
+        
+        .nodegroup-primary {
+            border-color: #4CAF50;
+            background: rgba(76, 175, 80, 0.1);
+        }
+        
+        .nodegroup-primary .nodegroup-title {
+            background: linear-gradient(45deg, #4CAF50, #66BB6A);
+        }
+        
+        .nodegroup-secondary {
+            border-color: #2196F3;
+            background: rgba(33, 150, 243, 0.1);
+        }
+        
+        .nodegroup-secondary .nodegroup-title {
+            background: linear-gradient(45deg, #2196F3, #42A5F5);
+        }
+        
+        .node-enhanced {
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.2));
+        }
+        
+        .connection-line {
+            stroke-dasharray: 5,5;
+            animation: dash 1s linear infinite;
+        }
+        
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -10;
+            }
+        }
+        
+        .topology-canvas:active {
+            cursor: grabbing;
+        }
+        
+        .topology-info {
+            position: absolute;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 0.75rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .highlighted-node {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        
+        .mini-map {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 200px;
+            height: 150px;
+            border: 2px solid var(--border-primary);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(10px);
+        }
+        
+        .topology-legend {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+        }
+        
+        .topology-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .topology-stat-card {
+            background: var(--bg-secondary);
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .topology-stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+        
+        .topology-stat-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        
+        .topology-info {
+            position: absolute;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+            text-shadow: var(--glow-primary);
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            font-weight: 400;
+        }
+
+        .main-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .sidebar {
+            background: var(--bg-card);
+            border: 1px solid var(--border-primary);
+            border-radius: 12px;
+            padding: 1.5rem;
+            height: fit-content;
+            position: sticky;
+            top: 2rem;
+        }
+
+        .sidebar-section {
+            margin-bottom: 2rem;
+        }
+
+        .sidebar-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 1rem;
+        }
+
+        .metrics-overview {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-item {
+            text-align: center;
+            padding: 1rem;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            border: 1px solid var(--border-secondary);
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 0.25rem;
+        }
+
+        .cluster-filter {
+            margin-bottom: 1rem;
+        }
+
+        .filter-input {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-secondary);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .filter-input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: var(--glow-primary);
+        }
+
+        .cluster-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .cluster-item {
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-secondary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .cluster-item:hover {
+            background: var(--bg-hover);
+            border-color: var(--accent-primary);
+        }
+
+        .cluster-item.active {
+            background: rgba(0, 212, 255, 0.1);
+            border-color: var(--accent-primary);
+            box-shadow: var(--glow-primary);
+        }
+
+        .cluster-name {
+            font-weight: 500;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .cluster-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--accent-primary);
+            background: rgba(0, 212, 255, 0.1);
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+
+        .main-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-primary);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .content-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-tertiary);
+        }
+
+        .content-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border-secondary);
+            border-radius: 6px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            background: var(--bg-hover);
+            border-color: var(--accent-primary);
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .btn-primary:hover {
+            background: rgba(0, 212, 255, 0.8);
+            box-shadow: var(--glow-primary);
+        }
+
+        .date-input {
+            padding: 0.5rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-secondary);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .nodes-container {
+            padding: 1.5rem;
+            max-height: 800px;
+            overflow-y: auto;
+        }
+
+        .search-box {
+            margin-bottom: 1rem;
+            padding: 0.5rem;
+            width: 300px;
+            border: 1px solid var(--border-secondary);
+            border-radius: 4px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .nodes-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .nodes-table th {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            padding: 0.5rem 0.75rem;
+            text-align: left;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border-secondary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .nodes-table th:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .nodes-table th.sortable {
+            position: relative;
+        }
+
+        .nodes-table th.sortable::after {
+            content: '↕';
+            position: absolute;
+            right: 0.5rem;
+            opacity: 0.5;
+        }
+
+        .nodes-table th.sort-asc::after {
+            content: '↑';
+            opacity: 1;
+            color: var(--accent-primary);
+        }
+
+        .nodes-table th.sort-desc::after {
+            content: '↓';
+            opacity: 1;
+            color: var(--accent-primary);
+        }
+
+        .nodes-table td {
+            padding: 0.4rem 0.75rem;
+            border-bottom: 1px solid var(--border-secondary);
+            font-size: 0.8rem;
+            line-height: 1.2;
+        }
+
+        .node-row {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .node-row:hover {
+            background: var(--bg-hover);
+        }
+
+        .node-row.error {
+            border-left: 3px solid var(--accent-error);
+        }
+
+        .node-row.warning {
+            border-left: 3px solid var(--accent-warning);
+        }
+
+        .node-row.success {
+            border-left: 3px solid var(--accent-success);
+        }
+
+        .node-name {
+            color: var(--text-primary);
+            font-weight: 500;
+            font-size: 0.8rem;
+            margin-bottom: 0.1rem;
+        }
+
+        .node-ip {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-primary);
+            font-size: 0.7rem;
+            line-height: 1.1;
+        }
+
+        .node-status {
+            display: inline-block;
+            padding: 0.15rem 0.5rem;
+            border-radius: 8px;
+            font-size: 0.6rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-success {
+            background: rgba(0, 255, 136, 0.2);
+            color: var(--accent-success);
+        }
+
+        .status-warning {
+            background: rgba(255, 170, 0, 0.2);
+            color: var(--accent-warning);
+        }
+
+        .status-error {
+            background: rgba(255, 71, 87, 0.2);
+            color: var(--accent-error);
+        }
+
+        .metric-value {
+            color: var(--accent-primary);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-primary);
+            border-radius: 12px;
+            max-width: 800px;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .modal-close:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .node-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .detail-item {
+            background: var(--bg-tertiary);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-secondary);
+        }
+
+        .detail-label {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.5rem;
+        }
+
+        .detail-value {
+            color: var(--text-primary);
+            font-weight: 500;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .connections-section {
+            margin-top: 2rem;
+        }
+
+        .connections-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .namespace-badge {
+            padding: 0.2rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: white;
+            text-transform: uppercase;
+        }
+
+        .image-name {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            background: var(--bg-tertiary);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: inline-block;
+        }
+
+        .monitoring-pod {
+            background: rgba(0, 212, 255, 0.05);
+            border-left: 3px solid var(--accent-primary);
+        }
+
+        .monitoring-ip {
+            color: var(--accent-primary);
+            font-weight: 600;
+        }
+
+        .monitoring-type-badge {
+            padding: 0.2rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        .monitoring-type-network-monitor {
+            background: rgba(0, 212, 255, 0.2);
+            color: var(--accent-primary);
+        }
+
+        .monitoring-type-unknown {
+            background: rgba(158, 158, 158, 0.2);
+            color: var(--text-muted);
+        }
+
+        .filter-select {
+            padding: 0.5rem;
+            border: 1px solid var(--border-primary);
+            border-radius: 4px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+        }
+
+        .text-warning {
+            color: var(--accent-warning);
+        }
+
+        .text-success {
+            color: var(--accent-success);
+        }
+
+        .spinning {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .connections-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .connections-table th {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            padding: 0.75rem;
+            text-align: left;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .connections-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border-secondary);
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-icon {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-icon.success {
+            background: var(--accent-success);
+        }
+
+        .status-icon.failed {
+            background: var(--accent-error);
+        }
+
+        .connection-ip {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-primary);
+        }
+
+        .connection-latency {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+        }
+
+        .connection-latency.success {
+            color: var(--accent-success);
+        }
+
+        .connection-latency.failed {
+            color: var(--accent-error);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-secondary);
+        }
+
+        .loading i {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            animation: spin 1s linear infinite;
+            color: var(--accent-primary);
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: rgba(255, 71, 87, 0.1);
+            border: 1px solid var(--accent-error);
+            color: var(--accent-error);
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-muted);
+        }
+
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .sidebar {
+                position: static;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                padding: 1rem;
+            }
+            
+            .nodes-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .content-header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: stretch;
+            }
+            
+            .controls {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="app-container">
+        <div class="header">
+            <h1><i class="fas fa-network-wired"></i> Enterprise K8s Monitor</h1>
+            <p>Large-scale Kubernetes network monitoring and analytics platform</p>
+        </div>
+
+        <div class="main-container">
+            <!-- Tab Navigation -->
+            <div class="tab-navigation">
+                <button class="tab-button" :class="{active: activeTab === 'nodes'}" @click="activeTab = 'nodes'">
+                    <i class="fas fa-list"></i> 节点列表
+                </button>
+                <button class="tab-button" :class="{active: activeTab === 'pods'}" @click="activeTab = 'pods'">
+                    <i class="fas fa-cube"></i> Pod列表
+                </button>
+                <button class="tab-button" :class="{active: activeTab === 'topology'}" @click="activeTab = 'topology'">
+                    <i class="fas fa-project-diagram"></i> 网络拓扑
+                </button>
+            </div>
+
+            <!-- Nodes List Tab -->
+            <div class="tab-content" :class="{active: activeTab === 'nodes'}">
+                <div class="dashboard-grid">
+                <div class="sidebar">
+                    <div class="sidebar-section">
+                        <div class="sidebar-title">Overview</div>
+                        <div class="metrics-overview">
+                            <div class="metric-item">
+                                <div class="metric-value">{{ stats.totalNodeGroups }}</div>
+                                <div class="metric-label">NodeGroups</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-value">{{ stats.totalNodes }}</div>
+                                <div class="metric-label">Nodes</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-value">{{ stats.healthyNodes }}</div>
+                                <div class="metric-label">Healthy</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-value">{{ stats.avgLatency }}ms</div>
+                                <div class="metric-label">Avg Latency</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sidebar-section">
+                        <div class="sidebar-title">NodeGroups</div>
+                        <div class="cluster-filter">
+                            <input type="text" v-model="nodegroupFilter" placeholder="Filter nodegroups..." class="filter-input">
+                        </div>
+                        <div class="cluster-list">
+                            <div class="cluster-item" 
+                                 :class="{ active: selectedNodeGroup === 'all' }"
+                                 @click="selectNodeGroup('all')">
+                                <span class="cluster-name">All NodeGroups</span>
+                                <span class="cluster-count">{{ stats.totalNodes }}</span>
+                            </div>
+                            <div v-for="(nodes, nodegroupName) in filteredNodeGroups" 
+                                 :key="nodegroupName"
+                                 class="cluster-item"
+                                 :class="{ active: selectedNodeGroup === nodegroupName }"
+                                 @click="selectNodeGroup(nodegroupName)">
+                                <span class="cluster-name">{{ nodegroupName }}</span>
+                                <span class="cluster-count">{{ nodes.length }}/{{ originalNodegroupGroups[nodegroupName].length }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="main-content">
+                    <div class="content-header">
+                        <div class="content-title">
+                            {{ selectedNodeGroup === 'all' ? 'All NodeGroups' : selectedNodeGroup }}
+                            <span style="color: var(--text-secondary); font-weight: 400; font-size: 0.9rem;">
+                                ({{ displayedNodes.length }} nodes)
+                            </span>
+                        </div>
+                        <div class="controls">
+                            <button class="btn btn-primary" @click="refreshData">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                            <button class="btn" @click="startConnectivityTest" :disabled="testInProgress" 
+                                    style="background: var(--accent-secondary); color: white;">
+                                <i class="fas fa-play" :class="{spinning: testInProgress}"></i> 
+                                {{ testInProgress ? '测试中...' : '开始测试' }}
+                            </button>
+                            <button class="btn" @click="showP2PTestModal" :disabled="testInProgress" 
+                                    style="background: var(--accent-primary); color: white; margin-left: 10px;">
+                                <i class="fas fa-exchange-alt"></i> 
+                                点对点测试
+                            </button>
+                            <input type="date" v-model="selectedDate" @change="loadDataByDate" class="date-input">
+                            <span style="color: var(--text-secondary); font-size: 0.8rem;">
+                                Updated: {{ lastUpdate }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="nodes-container">
+                        <div v-if="loading" class="loading">
+                            <i class="fas fa-spinner"></i>
+                            <div>Loading network data...</div>
+                        </div>
+
+                        <div v-if="error" class="error-message">
+                            <i class="fas fa-exclamation-triangle"></i> {{ error }}
+                        </div>
+
+                        <div v-if="!loading && !error && displayedNodes.length === 0" class="empty-state">
+                            <i class="fas fa-server"></i>
+                            <div>No nodes found</div>
+                        </div>
+
+                        <div v-if="!loading && !error && displayedNodes.length > 0">
+                            <input 
+                                type="text" 
+                                v-model="searchQuery" 
+                                placeholder="Search by node name or IP address..." 
+                                class="search-box"
+                            />
+                            <table class="nodes-table">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable" @click="sortBy('node')" :class="getSortClass('node')">Node</th>
+                                        <th>IP Addresses</th>
+                                        <th class="sortable" @click="sortBy('status')" :class="getSortClass('status')">Status</th>
+                                        <th>Connections</th>
+                                        <th class="sortable" @click="sortBy('successRate')" :class="getSortClass('successRate')">Success Rate</th>
+                                        <th class="sortable" @click="sortBy('latency')" :class="getSortClass('latency')">Avg Latency</th>
+                                        <th>Data Source</th>
+                                        <th class="sortable" @click="sortBy('lastTest')" :class="getSortClass('lastTest')">Last Test</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="node in displayedNodes" 
+                                        :key="node.node_ip" 
+                                        :class="['node-row', getRowClass(node.connectivity_status)]"
+                                        @click="showNodeDetails(node)">
+                                        <td>
+                                            <div class="node-name">{{ getShortNodeName(node.node_name) }}</div>
+                                        </td>
+                                        <td>
+                                            <div class="node-ip">{{ node.node_ip }}</div>
+                                            <div class="node-ip" style="opacity: 0.7;">{{ node.pod_ip }}</div>
+                                        </td>
+                                        <td>
+                                            <span :class="getStatusClass(node.connectivity_status)" class="node-status">
+                                                {{ getStatusText(node.connectivity_status) }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="metric-value">{{ getConnectionsDisplay(node) }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="metric-value">{{ getSuccessRate(node) }}%</span>
+                                        </td>
+                                        <td>
+                                            <span class="metric-value">{{ getAvgLatency(node) }}ms</span>
+                                        </td>
+                                        <td>
+                                            <span class="data-source-badge" :class="getDataSourceClass(node.data_source)">
+                                                {{ getDataSourceDisplay(node.data_source) }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span style="font-size: 0.8rem; color: var(--text-secondary);">
+                                                {{ formatTime(node.last_test_time) }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <!-- Pod List Tab -->
+            <div class="tab-content" :class="{active: activeTab === 'pods'}">
+                <div class="dashboard-grid">
+                    <div class="sidebar">
+                        <div class="sidebar-section">
+                            <div class="sidebar-title">Pod Overview</div>
+                            <div class="metrics-overview">
+                                <div class="metric-item">
+                                    <div class="metric-value">{{ pods.length }}</div>
+                                    <div class="metric-label">Total Pods</div>
+                                </div>
+                                <div class="metric-item">
+                                    <div class="metric-value">{{ getRunningPodsCount() }}</div>
+                                    <div class="metric-label">Running</div>
+                                </div>
+                                <div class="metric-item">
+                                    <div class="metric-value">{{ getMonitoringPodsCount() }}</div>
+                                    <div class="metric-label">Monitoring</div>
+                                </div>
+                                <div class="metric-item">
+                                    <div class="metric-value">{{ getNamespaceCount() }}</div>
+                                    <div class="metric-label">Namespaces</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sidebar-section">
+                            <div class="sidebar-title">Filter</div>
+                            <div class="cluster-filter">
+                                <select v-model="podFilter" class="filter-input">
+                                    <option value="all">所有Pod</option>
+                                    <option value="monitoring">监控Pod</option>
+                                    <option value="system">系统Pod</option>
+                                    <option value="frontend">前端Pod</option>
+                                </select>
+                            </div>
+                            
+                            <div class="cluster-list">
+                                <div v-for="(count, namespace) in namespaceGroups" 
+                                     :key="namespace"
+                                     class="cluster-item"
+                                     :class="{ active: selectedNamespace === namespace }"
+                                     @click="selectNamespace(namespace)">
+                                    <span class="cluster-name">{{ namespace }}</span>
+                                    <span class="cluster-count">{{ count }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="main-content">
+                        <div class="content-header">
+                            <div class="content-title">
+                                Kubernetes Pod列表
+                                <span style="color: var(--text-secondary); font-weight: 400; font-size: 0.9rem;">
+                                    ({{ filteredPods.length }} pods)
+                                </span>
+                            </div>
+                            <div class="controls">
+                                <button @click="loadPods" class="btn btn-primary" :disabled="podsLoading">
+                                    <i class="fas fa-sync-alt" :class="{spinning: podsLoading}"></i> 刷新
+                                </button>
+                                <span style="color: var(--text-secondary); font-size: 0.8rem;">
+                                    Last Updated: {{ lastPodUpdate }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="nodes-container">
+                            <div v-if="podsLoading" class="loading">
+                                <i class="fas fa-spinner"></i>
+                                <div>Loading pods from Kubernetes API...</div>
+                            </div>
+
+                            <div v-if="podsError" class="error-message">
+                                <i class="fas fa-exclamation-triangle"></i> {{ podsError }}
+                            </div>
+
+                            <div v-if="!podsLoading && !podsError && filteredPods.length === 0" class="empty-state">
+                                <i class="fas fa-cube"></i>
+                                <div>No pods found</div>
+                            </div>
+
+                            <div v-if="!podsLoading && !podsError && filteredPods.length > 0">
+                                <table class="nodes-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Pod信息</th>
+                                            <th>IP地址</th>
+                                            <th>状态</th>
+                                            <th>监控类型</th>
+                                            <th>资源使用</th>
+                                            <th>运行时间</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="pod in filteredPods" :key="pod.name + pod.namespace" 
+                                            :class="['node-row', getPodRowClass(pod)]"
+                                            @click="showPodDetails(pod)">
+                                            <td>
+                                                <div class="node-name">{{ pod.name }}</div>
+                                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
+                                                    <span class="namespace-badge" :style="{backgroundColor: getNamespaceColor(pod.namespace)}">
+                                                        {{ pod.namespace }}
+                                                    </span>
+                                                    <span style="font-size: 0.7rem; color: var(--text-secondary);">
+                                                        {{ getShortNodeName(pod.nodeName) || 'N/A' }}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="node-ip" :class="{'monitoring-ip': pod.isMonitoring}">{{ pod.podIP || 'N/A' }}</div>
+                                                <div class="node-ip" style="opacity: 0.7; font-size: 0.75rem;">Host: {{ pod.hostIP || 'N/A' }}</div>
+                                            </td>
+                                            <td>
+                                                <span :class="getPodStatusClass(pod.phase, pod.ready)" class="node-status">
+                                                    {{ pod.phase }}{{ pod.ready ? '' : ' (Not Ready)' }}
+                                                </span>
+                                                <div style="margin-top: 0.25rem;">
+                                                    <span :class="{'text-warning': pod.restartCount > 0, 'text-success': pod.restartCount === 0}" 
+                                                          style="font-size: 0.7rem;">
+                                                        重启: {{ pod.restartCount }}次
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span v-if="pod.isMonitoring" class="monitoring-type-badge monitoring-type-network-monitor">
+                                                    {{ getMonitoringTypeDisplay(pod.monitoringType) }}
+                                                </span>
+                                                <span v-else class="metric-value" style="opacity: 0.5;">-</span>
+                                            </td>
+                                            <td>
+                                                <div class="metric-value">{{ getPodResourceDisplay(pod) }}</div>
+                                                <div style="font-size: 0.7rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                                                    {{ getShortImageName(pod.image) }}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="metric-value">{{ getPodAge(pod.startTime) }}</span>
+                                                <div style="font-size: 0.7rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                                                    {{ formatTime(pod.startTime) }}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Network Topology Tab -->
+            <div class="tab-content" :class="{active: activeTab === 'topology'}">
+                <div class="topology-container">
+                    <h2><i class="fas fa-project-diagram"></i> 网络拓扑图</h2>
+                    
+                    <!-- Topology Controls -->
+                    <div class="topology-controls">
+                        <div class="topology-filters">
+                            <div class="filter-group">
+                                <label class="filter-label">选择日期</label>
+                                <input type="date" v-model="selectedDate" @change="loadDataByDate" class="filter-select">
+                            </div>
+                            <div class="filter-group">
+                                <label class="filter-label">状态过滤</label>
+                                <select v-model="statusFilter" @change="drawTopology" class="filter-select">
+                                    <option value="all">全部状态</option>
+                                    <option value="ALL_SUCCESS">仅成功节点</option>
+                                    <option value="ALL_FAILED">仅失败节点</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label class="filter-label">显示连接</label>
+                                <select v-model="showConnections" @change="drawTopology" class="filter-select">
+                                    <option value="none">不显示</option>
+                                    <option value="failed">仅失败连接</option>
+                                    <option value="success">仅成功连接</option>
+                                    <option value="all">全部连接</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label class="filter-label">节点大小</label>
+                                <input type="range" v-model="nodeSize" @input="drawTopology" 
+                                       min="8" max="50" class="filter-input" style="width: 80px;">
+                            </div>
+                        </div>
+                        <div class="topology-actions">
+                            <button @click="exportTopology" class="action-btn">
+                                <i class="fas fa-download"></i> 导出
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Topology Stats -->
+                    <div class="topology-stats">
+                        <div class="topology-stat-card">
+                            <div class="topology-stat-value">{{ filteredNodes.length }}</div>
+                            <div class="topology-stat-label">显示节点</div>
+                        </div>
+                        <div class="topology-stat-card">
+                            <div class="topology-stat-value">{{ getHealthyNodesCount() }}</div>
+                            <div class="topology-stat-label">健康节点</div>
+                        </div>
+                        <div class="topology-stat-card">
+                            <div class="topology-stat-value">{{ getTotalConnections() }}</div>
+                            <div class="topology-stat-label">总连接数</div>
+                        </div>
+                        <div class="topology-stat-card">
+                            <div class="topology-stat-value">{{ getOverallSuccessRate() }}%</div>
+                            <div class="topology-stat-label">整体成功率</div>
+                        </div>
+                    </div>
+
+                    <!-- Topology Canvas -->
+                    <div style="position: relative;">
+                        <canvas ref="topologyCanvas" class="topology-canvas" 
+                                @click="handleCanvasClick"
+                                @mousemove="handleCanvasMouseMove"
+                                @mouseleave="hideTooltip"
+                                @wheel="handleCanvasWheel"
+                                @mousedown="handleMouseDown"
+                                @mousemove="handleMouseMove"
+                                @mouseup="handleMouseUp"></canvas>
+                        
+                        <!-- Zoom Controls -->
+                        <div class="zoom-controls">
+                            <button class="zoom-btn" @click="zoomIn" title="放大">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                            <button class="zoom-btn" @click="zoomOut" title="缩小">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                            <button class="zoom-btn" @click="resetZoom" title="重置">
+                                <i class="fas fa-home"></i>
+                            </button>
+                        </div>
+                        
+                        <div ref="topologyTooltip" class="topology-info"></div>
+                        <canvas ref="miniMap" class="mini-map" @click="handleMiniMapClick"></canvas>
+                    </div>
+                    
+                    <!-- Legend -->
+                    <div class="topology-legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #4CAF50;"></div>
+                            <span>健康节点 (ALL_SUCCESS)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #FF9800;"></div>
+                            <span>部分成功 (PARTIAL_SUCCESS)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #F44336;"></div>
+                            <span>失败节点 (ALL_FAILED)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #2196F3;"></div>
+                            <span>成功连接</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #FF5722;"></div>
+                            <span>失败连接</span>
+                        </div>
+                        <div class="legend-item">
+                            <i class="fas fa-mouse-pointer"></i>
+                            <span>点击节点查看详情 | 滚轮缩放 | 拖拽平移</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 节点详情弹窗 -->
+        <div v-if="selectedNode" class="modal" @click="closeModal">
+            <div class="modal-content" @click.stop>
+                <div class="modal-header">
+                    <div class="modal-title">
+                        <i class="fas fa-server"></i> {{ selectedNode.node_name }}
+                    </div>
+                    <button class="modal-close" @click="closeModal">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="node-details">
+                        <div class="detail-item">
+                            <div class="detail-label">Node IP</div>
+                            <div class="detail-value">{{ selectedNode.node_ip }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Pod IP</div>
+                            <div class="detail-value">{{ selectedNode.pod_ip }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Cluster</div>
+                            <div class="detail-value">{{ selectedNode.cluster_name }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Status</div>
+                            <div class="detail-value">{{ selectedNode.status }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Trigger Type</div>
+                            <div class="detail-value">{{ selectedNode.trigger_type || 'N/A' }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Last Test</div>
+                            <div class="detail-value">{{ formatTime(selectedNode.last_test_time) }}</div>
+                        </div>
+                    </div>
+
+                    <div v-if="selectedNode.connectivity_results && Array.isArray(selectedNode.connectivity_results) && selectedNode.connectivity_results.length > 0" class="connections-section">
+                        <div class="connections-title">
+                            <i class="fas fa-network-wired"></i>
+                            Connectivity Test Results
+                        </div>
+                        <table class="connections-table">
+                            <thead>
+                                <tr>
+                                    <th>Status</th>
+                                    <th>Target IP</th>
+                                    <th>Latency</th>
+                                    <th>Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="result in selectedNode.connectivity_results" :key="result.target_ip">
+                                    <td>
+                                        <div class="connection-status">
+                                            <div :class="['status-icon', result.success ? 'success' : 'failed']"></div>
+                                            <span>{{ result.success ? 'Success' : 'Failed' }}</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="connection-ip">{{ result.target_ip }}</span>
+                                    </td>
+                                    <td>
+                                        <span :class="['connection-latency', result.success ? 'success' : 'failed']">
+                                            {{ result.success && result.latency_ms >= 0 ? result.latency_ms.toFixed(2) + 'ms' : 'N/A' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button v-if="!result.success" class="btn" 
+                                                @click="analyzeConnectivityFailure(selectedNode.pod_ip || selectedNode.node_ip, result.target_ip)" 
+                                                :disabled="analyzingConnectivity"
+                                                style="background: #2196F3; color: white; font-size: 0.8em; padding: 4px 8px;">
+                                            <i class="fas fa-search" :class="{spinning: analyzingConnectivity}"></i>
+                                            {{ analyzingConnectivity ? '分析中...' : '根因分析' }}
+                                        </button>
+                                        <span v-else style="color: var(--text-muted); font-size: 0.8rem;">-</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 点对点测试弹窗 -->
+        <div v-if="showP2PModal" class="modal" @click="closeP2PModal">
+            <div class="modal-content" @click.stop style="max-width: 500px;">
+                <div class="modal-header">
+                    <div class="modal-title">
+                        <i class="fas fa-exchange-alt"></i> 点对点连通性测试
+                    </div>
+                    <button class="modal-close" @click="closeP2PModal">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div style="margin-bottom: 20px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 500;">源IP地址:</label>
+                        <input type="text" v-model="p2pTest.sourceIP" placeholder="请输入源IP地址" 
+                               style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                    </div>
+                    <div style="margin-bottom: 20px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 500;">目标IP地址:</label>
+                        <input type="text" v-model="p2pTest.targetIP" placeholder="请输入目标IP地址" 
+                               style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                    </div>
+                    <div v-if="p2pTest.error" class="error-message" style="margin-bottom: 15px;">
+                        <i class="fas fa-exclamation-triangle"></i> {{ p2pTest.error }}
+                    </div>
+                    <div v-if="p2pTest.results.length > 0" style="margin-top: 20px;">
+                        <h4>测试结果:</h4>
+                        <div v-for="result in p2pTest.results" :key="result.direction" 
+                             style="margin: 10px 0; padding: 10px; background: #f5f5f5; border-radius: 4px;">
+                            <div style="font-weight: 500;" :style="{color: result.success ? 'green' : 'red'}">{{ result.direction }}</div>
+                            <div :style="{color: result.success ? 'green' : 'red'}">
+                                {{ result.success ? '✓ 连通正常' : '✗ 连通失败' }}
+                                <span v-if="result.latency"> ({{ result.latency }}ms)</span>
+                            </div>
+                            <div v-if="result.error" style="color: #666; font-size: 0.9em;">{{ result.error }}</div>
+                            <div v-if="!result.success" style="margin-top: 10px;">
+                                <button class="btn" @click="analyzeRootCause(result)" :disabled="p2pTest.analyzing" 
+                                        style="background: #2196F3; color: white; font-size: 0.9em; padding: 5px 10px;">
+                                    <i class="fas fa-search" :class="{spinning: p2pTest.analyzing}"></i>
+                                    {{ p2pTest.analyzing ? '分析中...' : '根因分析' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn" @click="closeP2PModal" style="margin-right: 10px;">取消</button>
+                    <button class="btn" @click="runP2PTest" :disabled="p2pTest.testing" 
+                            style="background: var(--accent-primary); color: white; margin-right: 10px;">
+                        <i class="fas fa-play" :class="{spinning: p2pTest.testing && p2pTest.testType === 'p2p'}"></i>
+                        {{ p2pTest.testing && p2pTest.testType === 'p2p' ? '测试中...' : '开始测试' }}
+                    </button>
+                    <button class="btn" @click="testInternetConnectivity" :disabled="p2pTest.testing" 
+                            style="background: #ff9800; color: white;">
+                        <i class="fas fa-globe" :class="{spinning: p2pTest.testing && p2pTest.testType === 'internet'}"></i>
+                        {{ p2pTest.testing && p2pTest.testType === 'internet' ? '测试中...' : '测试源IP外网连通性' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- 根因分析结果弹窗 -->
+        <div v-if="showAnalysisModal && analysisResult" class="modal" @click="closeAnalysisModal">
+            <div class="modal-content" @click.stop style="max-width: 600px; max-height: 80vh; overflow-y: auto;">
+                <div class="modal-header">
+                    <div class="modal-title">
+                        <i class="fas fa-search"></i> 根因分析结果
+                    </div>
+                    <button class="modal-close" @click="closeAnalysisModal">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div style="margin-bottom: 15px;">
+                        <strong>场景:</strong> {{ analysisResult.scenario }}
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <strong>状态:</strong>
+                        <span :style="{color: analysisResult.status === '已定位原因' ? 'green' : 'red'}">
+                        {{ analysisResult.status }}
+                    </span>
+                    </div>
+                    <div v-if="analysisResult.rootCause" style="margin-bottom: 15px;">
+                        <strong>根本原因:</strong>
+                        <span style="color: #d32f2f;">{{ analysisResult.rootCause }}</span>
+                    </div>
+                    <div v-if="analysisResult.status === '原因未知' && analysisResult.llmAnalysis && analysisResult.llmAnalysis.analysis" style="margin-bottom: 15px; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">
+                        <strong style="color: #856404;">LLM分析结果:</strong>
+                        <div style="color: #856404; margin-top: 5px; white-space: pre-line;">
+                            未明确根因, LLM分析的结果为:
+                        </div>
+                        <div style="color: #856404; margin-top: 5px; white-space: pre-line;">
+                            {{ analysisResult.llmAnalysis.analysis }}
+                        </div>
+                        <div style="color: #856404; margin-top: 5px;">
+                            仅供参考
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <strong>检查项目:</strong>
+                        <div v-for="check in analysisResult.checks" :key="check.name"
+                             style="margin: 8px 0; padding: 8px; background: #f5f5f5; border-radius: 4px;">
+                            <div style="font-weight: 500;" :style="{color: check.status === 'passed' ? 'green' : 'red'}">
+                                {{ check.status === 'passed' ? '✓' : '✗' }} {{ check.name }}
+                            </div>
+                            <div style="color: #666; font-size: 0.9em; margin-top: 4px;">
+                                {{ check.message }}
+                            </div>
+                            <div v-if="check.tool" style="color: #999; font-size: 0.8em; margin-top: 2px;">
+                                工具: {{ check.tool }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn" @click="closeAnalysisModal">关闭</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+        
+        createApp({
+            data() {
+                return {
+                    nodes: [],
+                    loading: true,
+                    error: null,
+                    selectedDate: new Date().toISOString().split('T')[0],
+                    lastUpdate: '',
+                    selectedCluster: 'all',
+                    selectedNodeGroup: 'all',
+                    clusterFilter: '',
+                    nodegroupFilter: '',
+                    testInProgress: false,
+                    testResults: [],
+                    selectedNode: null,
+                    showModal: false,
+                    activeTab: 'nodes',
+                    pods: [],
+                    podsLoading: false,
+                    podsError: null,
+                    podFilter: 'all',
+                    selectedNamespace: 'all',
+                    lastPodUpdate: '',
+                    topologyNodes: [],
+                    topologyConnections: [],
+                    showP2PModal: false,
+                    showAnalysisModal: false,
+                    analysisResult: null,
+                    analyzingConnectivity: false,
+                    p2pTest: {
+                        sourceIP: '',
+                        targetIP: '',
+                        testing: false,
+                        analyzing: false,
+                        error: '',
+                        results: []
+                    },
+                    nodegroupPanels: [],
+                    topologyLayout: 'cluster',
+                    statusFilter: 'ALL_FAILED',
+                    topologyNodegroupFilter: 'all',
+                    showConnections: 'none',
+                    nodeSize: 20,
+                    zoomLevel: 1,
+                    panX: 0,
+                    panY: 0,
+                    isDragging: false,
+                    lastMouseX: 0,
+                    lastMouseY: 0,
+                    animationEnabled: false,
+                    animationId: null,
+                    highlightedNodes: [],
+                    expandedNodegroups: new Set(),
+                    detailLevel: 'medium',
+                    sortField: 'status',
+                    sortDirection: 'desc',
+                    searchQuery: '',
+                    stats: {
+                        totalNodeGroups: 0,
+                        totalNodes: 0,
+                        healthyNodes: 0,
+                        avgLatency: 0
+                    }
+                }
+            },
+            computed: {
+                filteredNodes() {
+                    if (!this.nodes || this.nodes.length === 0) {
+                        return [];
+                    }
+                    
+                    let filtered = this.nodes;
+                    
+                    // 按状态过滤
+                    if (this.statusFilter !== 'all') {
+                        filtered = filtered.filter(node => {
+                            if (this.statusFilter === 'ALL_SUCCESS') {
+                                return node.connectivity_status === 'ALL_SUCCESS';
+                            } else if (this.statusFilter === 'ALL_FAILED') {
+                                // 失败包括完全失败和部分失败
+                                return node.connectivity_status === 'ALL_FAILED' || 
+                                       (node.connectivity_status && node.connectivity_status.startsWith('PARTIAL_SUCCESS'));
+                            }
+                            return true;
+                        });
+                    }
+                    
+                    // 按nodegroup过滤 - 兼容没有nodegroup字段的数据
+                    if (this.topologyNodegroupFilter !== 'all') {
+                        filtered = filtered.filter(node => {
+                            const nodegroup = node.nodegroup || 'primary';
+                            return nodegroup === this.topologyNodegroupFilter;
+                        });
+                    }
+                    
+                    return filtered;
+                },
+                
+                clusterGroups() {
+                    const groups = {};
+                    this.nodes.forEach(node => {
+                        const cluster = node.cluster_name || 'Unknown';
+                        if (!groups[cluster]) {
+                            groups[cluster] = [];
+                        }
+                        groups[cluster].push(node);
+                    });
+                    return groups;
+                },
+
+                nodegroupGroups() {
+                    const groups = {};
+                    this.nodes.forEach(node => {
+                        // 从节点名称推断nodegroup，或使用默认值
+                        let nodegroup = 'primary'; // 默认值
+                        if (node.node_name && node.node_name.includes('secondary')) {
+                            nodegroup = 'secondary';
+                        }
+                        // 也可以从其他字段推断
+                        if (node.nodegroup) {
+                            nodegroup = node.nodegroup;
+                        }
+                        
+                        if (!groups[nodegroup]) {
+                            groups[nodegroup] = [];
+                        }
+                        groups[nodegroup].push(node);
+                    });
+                    return groups;
+                },
+
+                // 原始的nodegroup分组（不受状态过滤影响）
+                originalNodegroupGroups() {
+                    return this.nodegroupGroups;
+                },
+                
+                filteredClusters() {
+                    const filtered = {};
+                    Object.keys(this.clusterGroups).forEach(cluster => {
+                        if (cluster.toLowerCase().includes(this.clusterFilter.toLowerCase())) {
+                            filtered[cluster] = this.clusterGroups[cluster];
+                        }
+                    });
+                    return filtered;
+                },
+
+                filteredNodeGroups() {
+                    const filtered = {};
+                    Object.keys(this.originalNodegroupGroups).forEach(nodegroup => {
+                        if (nodegroup.toLowerCase().includes(this.nodegroupFilter.toLowerCase())) {
+                            // 对该nodegroup的节点应用状态过滤
+                            let nodegroupNodes = this.originalNodegroupGroups[nodegroup];
+                            
+                            // 应用状态过滤
+                            if (this.statusFilter !== 'all') {
+                                nodegroupNodes = nodegroupNodes.filter(node => {
+                                    if (this.statusFilter === 'ALL_SUCCESS') {
+                                        return node.connectivity_status === 'ALL_SUCCESS';
+                                    } else if (this.statusFilter === 'ALL_FAILED') {
+                                        return node.connectivity_status === 'ALL_FAILED' || 
+                                               (node.connectivity_status && node.connectivity_status.startsWith('PARTIAL_SUCCESS'));
+                                    }
+                                    return true;
+                                });
+                            }
+                            
+                            filtered[nodegroup] = nodegroupNodes;
+                        }
+                    });
+                    return filtered;
+                },
+                displayedNodes() {
+                    let nodes = [];
+                    if (this.selectedNodeGroup === 'all') {
+                        nodes = this.nodes;
+                    } else {
+                        nodes = this.nodegroupGroups[this.selectedNodeGroup] || [];
+                    }
+                    
+                    // 搜索过滤
+                    if (this.searchQuery.trim()) {
+                        const query = this.searchQuery.toLowerCase().trim();
+                        nodes = nodes.filter(node => {
+                            return (node.node_name && node.node_name.toLowerCase().includes(query)) ||
+                                   (node.node_ip && node.node_ip.toLowerCase().includes(query)) ||
+                                   (node.pod_ip && node.pod_ip.toLowerCase().includes(query));
+                        });
+                    }
+                    
+                    // 排序逻辑
+                    if (this.sortField) {
+                        nodes = [...nodes].sort((a, b) => {
+                            let aValue, bValue;
+                            
+                            switch (this.sortField) {
+                                case 'status':
+                                    aValue = this.getStatusPriority(a.connectivity_status);
+                                    bValue = this.getStatusPriority(b.connectivity_status);
+                                    break;
+                                case 'node':
+                                    aValue = a.node_name || '';
+                                    bValue = b.node_name || '';
+                                    break;
+                                case 'successRate':
+                                    aValue = this.getSuccessRate(a);
+                                    bValue = this.getSuccessRate(b);
+                                    break;
+                                case 'latency':
+                                    aValue = parseFloat(this.getAvgLatency(a));
+                                    bValue = parseFloat(this.getAvgLatency(b));
+                                    break;
+                                case 'lastTest':
+                                    aValue = new Date(a.last_test_time || 0);
+                                    bValue = new Date(b.last_test_time || 0);
+                                    break;
+                                default:
+                                    return 0;
+                            }
+                            
+                            if (aValue < bValue) return this.sortDirection === 'asc' ? -1 : 1;
+                            if (aValue > bValue) return this.sortDirection === 'asc' ? 1 : -1;
+                            return 0;
+                        });
+                    }
+                    
+                    return nodes;
+                },
+
+                filteredPods() {
+                    let filtered = this.pods;
+                    
+                    // 按命名空间筛选
+                    if (this.selectedNamespace !== 'all') {
+                        filtered = filtered.filter(pod => pod.namespace === this.selectedNamespace);
+                    }
+                    
+                    // 按类型筛选
+                    if (this.podFilter === 'monitoring') {
+                        filtered = filtered.filter(pod => pod.namespace === 'monitoring');
+                    } else if (this.podFilter === 'system') {
+                        filtered = filtered.filter(pod => pod.namespace === 'kube-system');
+                    } else if (this.podFilter === 'frontend') {
+                        filtered = filtered.filter(pod => pod.namespace === 'frontend');
+                    }
+                    
+                    return filtered;
+                },
+
+                namespaceGroups() {
+                    const groups = {};
+                    this.pods.forEach(pod => {
+                        const namespace = pod.namespace || 'Unknown';
+                        groups[namespace] = (groups[namespace] || 0) + 1;
+                    });
+                    return groups;
+                }
+            },
+            mounted() {
+                // 确保弹窗初始状态为关闭
+                this.showP2PModal = false;
+                this.showAnalysisModal = false;
+                this.loadData();
+                
+                // 添加roundRect方法的兼容性支持
+                if (!CanvasRenderingContext2D.prototype.roundRect) {
+                    CanvasRenderingContext2D.prototype.roundRect = function(x, y, width, height, radius) {
+                        this.beginPath();
+                        this.moveTo(x + radius, y);
+                        this.lineTo(x + width - radius, y);
+                        this.quadraticCurveTo(x + width, y, x + width, y + radius);
+                        this.lineTo(x + width, y + height - radius);
+                        this.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                        this.lineTo(x + radius, y + height);
+                        this.quadraticCurveTo(x, y + height, x, y + height - radius);
+                        this.lineTo(x, y + radius);
+                        this.quadraticCurveTo(x, y, x + radius, y);
+                        this.closePath();
+                    };
+                }
+            },
+            methods: {
+                async loadPods() {
+                    this.podsLoading = true;
+                    this.podsError = null;
+                    
+                    try {
+                        const response = await axios.get('/api/k8s/pods');
+                        if (response.data.success) {
+                            this.pods = response.data.data;
+                            this.lastPodUpdate = new Date().toLocaleTimeString();
+                        } else {
+                            this.podsError = response.data.error || 'Failed to load pods';
+                        }
+                    } catch (error) {
+                        console.error('Error loading pods:', error);
+                        this.podsError = 'Failed to connect to Kubernetes API';
+                    } finally {
+                        this.podsLoading = false;
+                    }
+                },
+
+                getRunningPodsCount() {
+                    return this.pods.filter(pod => pod.phase === 'Running' && pod.ready).length;
+                },
+
+                getMonitoringPodsCount() {
+                    return this.pods.filter(pod => pod.namespace === 'monitoring').length;
+                },
+
+                getNamespaceCount() {
+                    return Object.keys(this.namespaceGroups).length;
+                },
+
+                selectNamespace(namespace) {
+                    this.selectedNamespace = namespace;
+                },
+
+                getPodRowClass(pod) {
+                    if (pod.isMonitoring) return 'success';
+                    if (pod.phase !== 'Running' || !pod.ready) return 'warning';
+                    return '';
+                },
+
+                getPodResourceDisplay(pod) {
+                    if (pod.isMonitoring) {
+                        return 'Monitor';
+                    } else if (pod.namespace === 'kube-system') {
+                        return 'System';
+                    }
+                    return 'App';
+                },
+
+                getPodAge(startTime) {
+                    if (!startTime) return 'N/A';
+                    const start = new Date(startTime);
+                    const now = new Date();
+                    const diffMs = now - start;
+                    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                    const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+                    
+                    if (diffDays > 0) return `${diffDays}d ${diffHours}h`;
+                    if (diffHours > 0) return `${diffHours}h ${diffMins}m`;
+                    return `${diffMins}m`;
+                },
+
+                showPodDetails(pod) {
+                    // 可以扩展为显示Pod详情弹窗
+                    console.log('Pod details:', pod);
+                },
+
+                getNamespaceColor(namespace) {
+                    const colors = {
+                        'kube-system': '#ff6b35',
+                        'monitoring': '#00d4ff',
+                        'default': '#00ff88',
+                        'kube-public': '#ffaa00',
+                        'kube-node-lease': '#ff4757'
+                    };
+                    return colors[namespace] || '#666666';
+                },
+
+                getPodStatusClass(phase, ready) {
+                    if (phase === 'Running' && ready) return 'status-success';
+                    if (phase === 'Running' && !ready) return 'status-warning';
+                    if (phase === 'Pending') return 'status-warning';
+                    if (phase === 'Failed') return 'status-error';
+                    if (phase === 'Succeeded') return 'status-success';
+                    return 'status-unknown';
+                },
+
+                getPodStatusIcon(phase, ready) {
+                    if (phase === 'Running' && ready) return 'fas fa-check-circle';
+                    if (phase === 'Running' && !ready) return 'fas fa-exclamation-triangle';
+                    if (phase === 'Pending') return 'fas fa-clock';
+                    if (phase === 'Failed') return 'fas fa-times-circle';
+                    if (phase === 'Succeeded') return 'fas fa-check-circle';
+                    return 'fas fa-question-circle';
+                },
+
+                getShortImageName(image) {
+                    if (!image || image === 'N/A') return 'N/A';
+                    const parts = image.split('/');
+                    const nameTag = parts[parts.length - 1];
+                    if (nameTag.length > 30) {
+                        return nameTag.substring(0, 27) + '...';
+                    }
+                    return nameTag;
+                },
+
+                decodeHtmlEntities(text) {
+                    const textarea = document.createElement('textarea');
+                    textarea.textContent = text;
+                    return textarea.value;
+                },
+
+                getPodIcon(pod) {
+                    if (pod.isMonitoring) {
+                        return 'fas fa-network-wired';
+                    } else if (pod.namespace === 'kube-system') {
+                        return 'fas fa-cogs';
+                    } else if (pod.namespace === 'frontend') {
+                        return 'fas fa-desktop';
+                    }
+                    return 'fas fa-cube';
+                },
+
+                getMonitoringTypeClass(type) {
+                    if (type === 'network-monitor') {
+                        return 'monitoring-type-network-monitor';
+                    }
+                    return 'monitoring-type-unknown';
+                },
+
+                getMonitoringTypeDisplay(type) {
+                    if (type === 'network-monitor') {
+                        return 'Network Monitor';
+                    }
+                    return type || 'Unknown';
+                },
+
+                async loadData() {
+                    console.log('loadData called, setting loading to true');
+                    this.loading = true;
+                    this.error = null;
+                    
+                    try {
+                        console.log('Making API request to /api/nodes');
+                        const response = await axios.get('/api/nodes');
+                        console.log('API response received:', response.data);
+                        this.nodes = response.data.data || [];
+                        this.updateStats();
+                        this.lastUpdate = new Date().toLocaleTimeString();
+                        console.log('Data loaded successfully, nodes count:', this.nodes.length);
+                    } catch (error) {
+                        console.error('Error loading data:', error);
+                        this.error = 'Failed to load data: ' + error.message;
+                    } finally {
+                        console.log('Setting loading to false');
+                        this.loading = false;
+                    }
+                },
+                
+                async loadDataByDate() {
+                    this.loading = true;
+                    this.error = null;
+                    
+                    try {
+                        const response = await axios.get(`/api/nodes/${this.selectedDate}`);
+                        this.nodes = response.data.data || [];
+                        this.updateStats();
+                        this.lastUpdate = new Date().toLocaleTimeString();
+                        
+                        // 如果当前在拓扑图标签页，重新绘制拓扑图
+                        if (this.activeTab === 'topology') {
+                            this.$nextTick(() => {
+                                this.drawTopology();
+                            });
+                        }
+                    } catch (error) {
+                        this.error = 'Failed to load data: ' + error.message;
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                
+                refreshData() {
+                    if (this.selectedDate === new Date().toISOString().split('T')[0]) {
+                        this.loadData();
+                    } else {
+                        this.loadDataByDate();
+                    }
+                },
+                
+                selectCluster(cluster) {
+                    this.selectedCluster = cluster;
+                },
+
+                selectNodeGroup(nodegroup) {
+                    this.selectedNodeGroup = nodegroup;
+                },
+
+                async startConnectivityTest() {
+                    this.testInProgress = true;
+                    this.testResults = [];
+                    
+                    try {
+                        // 第一步：通过Kubernetes Pod列表更新节点信息
+                        console.log('Step 1: Updating node list from Kubernetes Pods...');
+                        await this.updateNodeListFromK8s();
+                        
+                        // 第二步：获取所有监控Pod的IP进行连通性测试
+                        console.log('Step 2: Starting connectivity tests...');
+                        const response = await axios.get('/api/k8s/pods');
+                        if (!response.data.success) {
+                            throw new Error('Failed to get pods');
+                        }
+                        
+                        const monitoringPods = response.data.data.filter(pod => 
+                            pod.namespace === 'monitoring' && 
+                            pod.phase === 'Running' && 
+                            pod.podIP &&
+                            !pod.name.includes('frontend') // 排除前端pod
+                        );
+                        
+                        console.log(`Found ${monitoringPods.length} monitoring pods for testing`);
+                        
+                        // 逐个调用每个Pod的手动测试接口
+                        for (const pod of monitoringPods) {
+                            try {
+                                console.log(`Triggering test for pod ${pod.name} (${pod.podIP})`);
+                                const testResponse = await axios.post(`/api/trigger-test/${pod.podIP}`, {}, {
+                                    timeout: 15000
+                                });
+                                
+                                this.testResults.push({
+                                    podName: pod.name,
+                                    podIP: pod.podIP,
+                                    nodeName: pod.nodeName,
+                                    status: 'success',
+                                    message: testResponse.data.message || 'Test triggered successfully'
+                                });
+                            } catch (error) {
+                                console.error(`Failed to trigger test for ${pod.name}:`, error);
+                                this.testResults.push({
+                                    podName: pod.name,
+                                    podIP: pod.podIP,
+                                    nodeName: pod.nodeName,
+                                    status: 'failed',
+                                    message: error.message || 'Failed to trigger test'
+                                });
+                            }
+                        }
+                        
+                        console.log('All connectivity tests triggered:', this.testResults);
+                        
+                        // 等待测试完成后自动刷新数据
+                        setTimeout(() => {
+                            this.refreshData();
+                        }, 10000);
+                        
+                    } catch (error) {
+                        console.error('Error starting connectivity test:', error);
+                        alert('Failed to start connectivity test: ' + error.message);
+                    } finally {
+                        this.testInProgress = false;
+                    }
+                },
+                
+                async updateNodeListFromK8s() {
+                    try {
+                        // 获取Kubernetes中的所有Pod（排除前端pod）
+                        const response = await axios.get('/api/k8s/pods');
+                        if (!response.data.success) {
+                            throw new Error('Failed to get pods from Kubernetes');
+                        }
+                        
+                        const monitoringPods = response.data.data.filter(pod => 
+                            pod.namespace === 'monitoring' && 
+                            pod.phase === 'Running' && 
+                            pod.podIP &&
+                            !pod.name.includes('frontend') // 排除前端pod
+                        );
+                        
+                        console.log(`Found ${monitoringPods.length} monitoring pods to update node list`);
+                        
+                        // 调用后端API更新节点列表
+                        const updateResponse = await axios.post('/api/update-nodes-from-k8s', {
+                            pods: monitoringPods,
+                            source: 'kubernetes_discovery',
+                            operation_time: new Date().toISOString()
+                        });
+                        
+                        if (updateResponse.data.success) {
+                            console.log(`Node list updated: ${updateResponse.data.message}`);
+                        } else {
+                            console.warn('Failed to update node list:', updateResponse.data.message);
+                        }
+                        
+                    } catch (error) {
+                        console.error('Error updating node list from K8s:', error);
+                        // 不抛出错误，让测试继续进行
+                    }
+                },
+                
+                updateStats() {
+                    this.stats.totalNodeGroups = Object.keys(this.nodegroupGroups).length;
+                    this.stats.totalNodes = this.nodes.length;
+                    this.stats.healthyNodes = this.nodes.filter(n => n.connectivity_status === 'ALL_SUCCESS').length;
+                    
+                    let totalLatency = 0;
+                    let latencyCount = 0;
+                    
+                    this.nodes.forEach(node => {
+                        if (node.connectivity_results && Array.isArray(node.connectivity_results)) {
+                            node.connectivity_results.forEach(result => {
+                                if (result.success && result.latency_ms >= 0) {
+                                    totalLatency += result.latency_ms;
+                                    latencyCount++;
+                                }
+                            });
+                        }
+                    });
+                    
+                    this.stats.avgLatency = latencyCount > 0 ? (totalLatency / latencyCount).toFixed(1) : 0;
+                },
+                
+                getStatusClass(status) {
+                    if (status === 'ALL_SUCCESS') return 'status-success';
+                    if (status && status.includes('PARTIAL')) return 'status-warning';
+                    if (status && status.includes('FAILED')) return 'status-error';
+                    return 'status-warning';
+                },
+                
+                getStatusText(status) {
+                    if (status === 'ALL_SUCCESS') return 'Healthy';
+                    if (status && status.includes('PARTIAL')) return 'Partial';
+                    if (status && status.includes('FAILED')) return 'Failed';
+                    return 'Unknown';
+                },
+                
+                getShortNodeName(name) {
+                    if (!name) return 'Unknown';
+                    return name.length > 20 ? name.substring(0, 20) + '...' : name;
+                },
+                
+                getConnectionsDisplay(node) {
+                    const total = node.connectivity_results_count || 0;
+                    const successful = node.successful_connections || 0;
+                    return `${successful}/${total}`;
+                },
+                
+                getConnectionCount(node) {
+                    return node.connectivity_results_count || 0;
+                },
+                
+                getSuccessRate(node) {
+                    if (!node.connectivity_results_count || node.connectivity_results_count === 0) return 0;
+                    const successRate = (node.successful_connections || 0) / node.connectivity_results_count * 100;
+                    return Math.round(successRate);
+                },
+                
+                getAvgLatency(node) {
+                    if (!node.connectivity_results || !Array.isArray(node.connectivity_results) || node.connectivity_results.length === 0) return 0;
+                    const validResults = node.connectivity_results.filter(r => r.success && r.latency_ms >= 0);
+                    if (validResults.length === 0) return 0;
+                    const total = validResults.reduce((sum, r) => sum + r.latency_ms, 0);
+                    return (total / validResults.length).toFixed(1);
+                },
+                
+                getRowClass(status) {
+                    if (status === 'ALL_SUCCESS') return 'success';
+                    if (status && status.includes('PARTIAL')) return 'warning';
+                    if (status && status.includes('FAILED')) return 'error';
+                    return 'warning';
+                },
+                
+                async showNodeDetails(node) {
+                    this.selectedNode = node;
+                    this.showModal = true;
+                    
+                    // 加载详细的连通性数据
+                    try {
+                        const response = await axios.get(`/api/connectivity/${node.node_ip}`);
+                        if (response.data.success) {
+                            this.selectedNode.connectivity_results = response.data.data;
+                        }
+                    } catch (error) {
+                        console.error('Error loading connectivity details:', error);
+                        this.selectedNode.connectivity_results = [];
+                    }
+                },
+                
+                closeModal() {
+                    this.selectedNode = null;
+                },
+                
+                showP2PTestModal() {
+                    this.showP2PModal = true;
+                    this.p2pTest = {
+                        sourceIP: '',
+                        targetIP: '',
+                        testing: false,
+                        testType: '',
+                        error: '',
+                        results: []
+                    };
+                },
+                
+                closeP2PModal() {
+                    this.showP2PModal = false;
+                    this.analysisResult = null;
+                },
+                
+                async analyzeConnectivityFailure(sourceIP, targetIP) {
+                    this.analyzingConnectivity = true;
+                    try {
+                        const response = await axios.post('/api/detect', {
+                            sourcePodIP: sourceIP,
+                            targetPodIP: targetIP
+                        });
+                        this.analysisResult = response.data.data || response.data;
+                        this.showAnalysisModal = true;
+                    } catch (error) {
+                        console.error('Analysis failed:', error);
+                        alert('根因分析失败: ' + (error.response?.data?.error || error.message));
+                    } finally {
+                        this.analyzingConnectivity = false;
+                    }
+                },
+                
+                closeAnalysisModal() {
+                    this.showAnalysisModal = false;
+                    this.analysisResult = null;
+                },
+                
+                async runP2PTest() {
+                    if (!this.p2pTest.sourceIP || !this.p2pTest.targetIP) {
+                        this.p2pTest.error = '请输入源IP和目标IP地址';
+                        return;
+                    }
+                    
+                    this.p2pTest.testing = true;
+                    this.p2pTest.testType = 'p2p';
+                    this.p2pTest.error = '';
+                    this.p2pTest.results = [];
+                    
+                    try {
+                        const response = await axios.post('/api/p2p-test', {
+                            sourceIP: this.p2pTest.sourceIP,
+                            targetIP: this.p2pTest.targetIP
+                        });
+                        
+                        if (response.data.success) {
+                            this.p2pTest.results = response.data.results;
+                        } else {
+                            this.p2pTest.error = this.decodeHtmlEntities(response.data.error || '测试失败');
+                        }
+                    } catch (error) {
+                        // 尝试从响应中获取具体错误信息
+                        if (error.response && error.response.data && error.response.data.error) {
+                            this.p2pTest.error = this.decodeHtmlEntities(error.response.data.error);
+                        } else if (error.response && error.response.data && typeof error.response.data === 'string') {
+                            this.p2pTest.error = this.decodeHtmlEntities(error.response.data);
+                        } else {
+                            this.p2pTest.error = '测试请求失败: ' + error.message;
+                        }
+                    } finally {
+                        this.p2pTest.testing = false;
+                        this.p2pTest.testType = '';
+                    }
+                },
+                
+                async testInternetConnectivity() {
+                    if (!this.p2pTest.sourceIP) {
+                        this.p2pTest.error = '请输入源IP地址';
+                        return;
+                    }
+                    
+                    this.p2pTest.testing = true;
+                    this.p2pTest.testType = 'internet';
+                    this.p2pTest.error = '';
+                    this.p2pTest.results = [];
+                    
+                    try {
+                        const response = await axios.post('/api/internet-test', {
+                            sourceIP: this.p2pTest.sourceIP
+                        });
+                        
+                        if (response.data.success) {
+                            this.p2pTest.results = response.data.results;
+                        } else {
+                            this.p2pTest.error = this.decodeHtmlEntities(response.data.error || '测试失败');
+                        }
+                    } catch (error) {
+                        // 尝试从响应中获取具体错误信息
+                        if (error.response && error.response.data && error.response.data.error) {
+                            this.p2pTest.error = this.decodeHtmlEntities(error.response.data.error);
+                        } else if (error.response && error.response.data && typeof error.response.data === 'string') {
+                            this.p2pTest.error = this.decodeHtmlEntities(error.response.data);
+                        } else {
+                            this.p2pTest.error = '测试请求失败: ' + error.message;
+                        }
+                    } finally {
+                        this.p2pTest.testing = false;
+                        this.p2pTest.testType = '';
+                    }
+                },
+                
+                async analyzeRootCause(result) {
+                    this.p2pTest.analyzing = true;
+                    this.p2pTest.error = '';
+                    
+                    try {
+                        // 从result.direction解析源IP和目标IP
+                        const [sourceIP, targetIP] = result.direction.split(' -> ');
+                        
+                        const response = await axios.post('/api/detect', {
+                            sourcePodIP: sourceIP,
+                            targetPodIP: targetIP,
+                            port: 8080
+                        });
+                        
+                        if (response.data.success) {
+                            // 显示根因分析结果在弹窗中
+                            this.analysisResult = response.data.data;
+                            this.showAnalysisModal = true;
+                        } else {
+                            this.p2pTest.error = response.data.error || '根因分析失败';
+                        }
+                    } catch (error) {
+                        if (error.response && error.response.data && error.response.data.error) {
+                            this.p2pTest.error = error.response.data.error;
+                        } else {
+                            this.p2pTest.error = '根因分析请求失败: ' + error.message;
+                        }
+                    } finally {
+                        this.p2pTest.analyzing = false;
+                    }
+                },
+                
+                formatTime(timeStr) {
+                    if (!timeStr) return 'N/A';
+                    try {
+                        return new Date(timeStr).toLocaleString();
+                    } catch {
+                        return timeStr;
+                    }
+                },
+                
+                getDataSourceDisplay(dataSource) {
+                    switch(dataSource) {
+                        case 'kubernetes_discovery': return 'K8s Discovery';
+                        case 'pod_report': return 'Pod Report';
+                        default: return 'Unknown';
+                    }
+                },
+                
+                getDataSourceClass(dataSource) {
+                    switch(dataSource) {
+                        case 'kubernetes_discovery': return 'k8s-discovery';
+                        case 'pod_report': return 'pod-report';
+                        default: return 'unknown';
+                    }
+                },
+                
+                // Topology methods
+                getHealthyNodesCount() {
+                    return this.nodes.filter(node => node.connectivity_status === 'ALL_SUCCESS').length;
+                },
+                
+                getTotalConnections() {
+                    return this.nodes.reduce((total, node) => total + (node.connectivity_results_count || 0), 0);
+                },
+                
+                getOverallSuccessRate() {
+                    const totalTests = this.getTotalConnections();
+                    const successfulTests = this.nodes.reduce((total, node) => total + (node.successful_connections || 0), 0);
+                    return totalTests > 0 ? Math.round((successfulTests / totalTests) * 100) : 0;
+                },
+                
+                drawTopology() {
+                    this.$nextTick(() => {
+                        const canvas = this.$refs.topologyCanvas;
+                        if (!canvas) return;
+                        
+                        const ctx = canvas.getContext('2d');
+                        const rect = canvas.getBoundingClientRect();
+                        canvas.width = rect.width;
+                        canvas.height = rect.height;
+                        
+                        // Clear canvas
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        
+                        console.log('Drawing topology:', {
+                            nodesCount: this.nodes.length,
+                            filteredCount: this.filteredNodes.length,
+                            statusFilter: this.statusFilter
+                        });
+                        
+                        if (this.filteredNodes.length === 0) {
+                            ctx.fillStyle = '#fff';
+                            ctx.font = '18px Arial';
+                            ctx.textAlign = 'center';
+                            ctx.fillText('暂无节点数据', canvas.width / 2, canvas.height / 2);
+                            ctx.fillText(`总节点: ${this.nodes.length}, 过滤后: ${this.filteredNodes.length}`, canvas.width / 2, canvas.height / 2 + 30);
+                            return;
+                        }
+                        
+                        // Apply zoom and pan transformations
+                        ctx.save();
+                        ctx.translate(this.panX, this.panY);
+                        ctx.scale(this.zoomLevel, this.zoomLevel);
+                        
+                        // Calculate node positions based on layout
+                        this.calculateNodePositions(canvas.width, canvas.height);
+                        
+                        // Draw nodegroup circles first (background)
+                        this.drawNodegroupCircles(ctx);
+                        
+                        // Draw connections if enabled
+                        if (this.showConnections !== 'none') {
+                            this.drawConnections(ctx);
+                        }
+                        
+                        // Draw nodes on top
+                        this.drawNodes(ctx);
+                        
+                        ctx.restore();
+                        
+                        // Draw mini map
+                        this.drawMiniMap();
+                    });
+                },
+                
+                calculateNodePositions(width, height) {
+                    const centerX = width / 2;
+                    const centerY = height / 2;
+                    const nodeCount = this.filteredNodes.length;
+                    
+                    if (nodeCount === 0) return;
+                    
+                    // 根据缩放级别确定详细程度
+                    this.updateDetailLevel();
+                    
+                    // 按nodegroup分组
+                    const nodegroupGroups = this.groupNodesByNodegroup();
+                    const groupKeys = Object.keys(nodegroupGroups);
+                    
+                    this.topologyNodes = [];
+                    this.nodegroupPanels = [];
+                    
+                    // 总是创建nodegroup圆圈分组，不仅限于cluster布局
+                    if (groupKeys.length > 1 || this.topologyLayout === 'cluster') {
+                        // 为每个nodegroup创建圆圈分组
+                        groupKeys.forEach((nodegroup, groupIndex) => {
+                            const groupNodes = nodegroupGroups[nodegroup];
+                            const groupNodeCount = groupNodes.length;
+                            
+                            // 计算组的中心位置
+                            let groupCenterX, groupCenterY;
+                            if (groupKeys.length === 2) {
+                                // 两个组：左右分布
+                                groupCenterX = groupIndex === 0 ? width * 0.25 : width * 0.75;
+                                groupCenterY = centerY;
+                            } else if (groupKeys.length === 3) {
+                                // 三个组：三角形分布
+                                const positions = [
+                                    { x: centerX, y: height * 0.25 },
+                                    { x: width * 0.25, y: height * 0.75 },
+                                    { x: width * 0.75, y: height * 0.75 }
+                                ];
+                                groupCenterX = positions[groupIndex].x;
+                                groupCenterY = positions[groupIndex].y;
+                            } else {
+                                // 多个组：圆形分布
+                                const groupRadius = Math.min(width, height) * 0.3;
+                                const groupAngle = (groupIndex / groupKeys.length) * 2 * Math.PI - Math.PI / 2;
+                                groupCenterX = centerX + groupRadius * Math.cos(groupAngle);
+                                groupCenterY = centerY + groupRadius * Math.sin(groupAngle);
+                            }
+                            
+                            // 计算组内节点的圆圈半径 - 根据节点数量动态调整
+                            const baseRadius = Math.max(60, Math.min(120, groupNodeCount * 12));
+                            const nodeRadius = this.topologyLayout === 'cluster' ? baseRadius : baseRadius * 0.8;
+                            
+                            // 在组内排列节点
+                            groupNodes.forEach((node, nodeIndex) => {
+                                let x, y;
+                                if (groupNodeCount === 1) {
+                                    x = groupCenterX;
+                                    y = groupCenterY;
+                                } else if (groupNodeCount === 2) {
+                                    // 两个节点：上下排列
+                                    x = groupCenterX;
+                                    y = groupCenterY + (nodeIndex === 0 ? -nodeRadius * 0.4 : nodeRadius * 0.4);
+                                } else if (groupNodeCount <= 6) {
+                                    // 少量节点：圆形排列
+                                    const angle = (nodeIndex / groupNodeCount) * 2 * Math.PI;
+                                    x = groupCenterX + nodeRadius * 0.6 * Math.cos(angle);
+                                    y = groupCenterY + nodeRadius * 0.6 * Math.sin(angle);
+                                } else {
+                                    // 大量节点：双层圆形排列
+                                    const innerCount = Math.ceil(groupNodeCount / 2);
+                                    if (nodeIndex < innerCount) {
+                                        // 内圈
+                                        const angle = (nodeIndex / innerCount) * 2 * Math.PI;
+                                        x = groupCenterX + nodeRadius * 0.4 * Math.cos(angle);
+                                        y = groupCenterY + nodeRadius * 0.4 * Math.sin(angle);
+                                    } else {
+                                        // 外圈
+                                        const outerIndex = nodeIndex - innerCount;
+                                        const outerCount = groupNodeCount - innerCount;
+                                        const angle = (outerIndex / outerCount) * 2 * Math.PI;
+                                        x = groupCenterX + nodeRadius * 0.8 * Math.cos(angle);
+                                        y = groupCenterY + nodeRadius * 0.8 * Math.sin(angle);
+                                    }
+                                }
+                                
+                                this.topologyNodes.push({
+                                    ...node,
+                                    x: x,
+                                    y: y,
+                                    radius: parseInt(this.nodeSize) || 20,
+                                    nodegroup: nodegroup,
+                                    isVisible: true,
+                                    groupCenterX: groupCenterX,
+                                    groupCenterY: groupCenterY,
+                                    groupRadius: nodeRadius + 50
+                                });
+                            });
+                            
+                            // 创建nodegroup圆圈面板
+                            this.nodegroupPanels.push({
+                                nodegroup: nodegroup,
+                                centerX: groupCenterX,
+                                centerY: groupCenterY,
+                                radius: nodeRadius + 50,
+                                nodeCount: groupNodeCount,
+                                healthyCount: groupNodes.filter(n => n.connectivity_status === 'ALL_SUCCESS').length
+                            });
+                        });
+                    } else {
+                        // 单个组或其他布局
+                        this.topologyNodes = this.filteredNodes.map((node, index) => {
+                            let x, y;
+                            
+                            if (this.topologyLayout === 'circle') {
+                                // 圆形布局
+                                const radius = Math.min(width, height) * 0.35;
+                                const angle = (index / nodeCount) * 2 * Math.PI;
+                                x = centerX + radius * Math.cos(angle);
+                                y = centerY + radius * Math.sin(angle);
+                            } else if (this.topologyLayout === 'grid') {
+                                // 网格布局
+                                const cols = Math.ceil(Math.sqrt(nodeCount));
+                                const rows = Math.ceil(nodeCount / cols);
+                                const cellWidth = width * 0.8 / cols;
+                                const cellHeight = height * 0.8 / rows;
+                                const startX = width * 0.1;
+                                const startY = height * 0.1;
+                                
+                                const col = index % cols;
+                                const row = Math.floor(index / cols);
+                                x = startX + col * cellWidth + cellWidth / 2;
+                                y = startY + row * cellHeight + cellHeight / 2;
+                            } else {
+                                // 默认布局 - 如果只有一个组，也创建圆圈
+                                const nodegroup = node.nodegroup || 'primary';
+                                x = centerX + (Math.random() - 0.5) * width * 0.6;
+                                y = centerY + (Math.random() - 0.5) * height * 0.6;
+                            }
+                            
+                            return {
+                                ...node,
+                                x: x,
+                                y: y,
+                                radius: parseInt(this.nodeSize) || 20,
+                                nodegroup: node.nodegroup || 'primary',
+                                isVisible: true
+                            };
+                        });
+                        
+                        // 即使是单个组也创建圆圈面板
+                        if (groupKeys.length === 1) {
+                            const nodegroup = groupKeys[0];
+                            const groupNodes = nodegroupGroups[nodegroup];
+                            this.nodegroupPanels.push({
+                                nodegroup: nodegroup,
+                                centerX: centerX,
+                                centerY: centerY,
+                                radius: Math.min(width, height) * 0.4,
+                                nodeCount: groupNodes.length,
+                                healthyCount: groupNodes.filter(n => n.connectivity_status === 'ALL_SUCCESS').length
+                            });
+                        }
+                    }
+                },
+                
+                getNodeRadius(node) {
+                    const baseRadius = parseInt(this.nodeSize) || 20;
+                    const nodegroup = node.nodegroup || 'primary';
+                    
+                    // 如果是代表性节点且组未展开，显示为集群图标
+                    if (this.isRepresentativeNode(node, nodegroup) && !this.expandedNodegroups.has(nodegroup)) {
+                        return baseRadius * 1.5; // 更大的集群图标
+                    }
+                    
+                    return baseRadius;
+                },
+                
+                isRepresentativeNode(node, nodegroup) {
+                    const nodegroupGroups = this.groupNodesByNodegroup();
+                    const nodesInGroup = nodegroupGroups[nodegroup] || [];
+                    return nodesInGroup.indexOf(node) === 0;
+                },
+                
+                updateDetailLevel() {
+                    if (this.zoomLevel > 2) {
+                        this.detailLevel = 'detailed';
+                    } else if (this.zoomLevel > 1) {
+                        this.detailLevel = 'medium';
+                    } else {
+                        this.detailLevel = 'overview';
+                    }
+                },
+                
+                calculateNodegroupPanels(width, height) {
+                    const nodegroupGroups = this.groupNodesByNodegroup();
+                    const groupKeys = Object.keys(nodegroupGroups);
+                    this.nodegroupPanels = [];
+                    
+                    if (this.topologyLayout === 'cluster' && groupKeys.length > 1) {
+                        groupKeys.forEach((nodegroup, index) => {
+                            const nodes = nodegroupGroups[nodegroup];
+                            if (nodes.length === 0) return;
+                            
+                            // 计算组的边界
+                            const groupNodes = this.topologyNodes.filter(n => (n.nodegroup || 'primary') === nodegroup);
+                            if (groupNodes.length === 0) return;
+                            
+                            const minX = Math.min(...groupNodes.map(n => n.x)) - 60;
+                            const maxX = Math.max(...groupNodes.map(n => n.x)) + 60;
+                            const minY = Math.min(...groupNodes.map(n => n.y)) - 60;
+                            const maxY = Math.max(...groupNodes.map(n => n.y)) + 60;
+                            
+                            this.nodegroupPanels.push({
+                                nodegroup: nodegroup,
+                                x: minX,
+                                y: minY,
+                                width: maxX - minX,
+                                height: maxY - minY,
+                                nodeCount: nodes.length,
+                                healthyCount: nodes.filter(n => n.connectivity_status === 'ALL_SUCCESS').length
+                            });
+                        });
+                    }
+                },
+                
+                groupNodesByNodegroup() {
+                    const groups = {};
+                    
+                    this.filteredNodes.forEach(node => {
+                        const nodegroup = node.nodegroup || 'primary';
+                        if (!groups[nodegroup]) {
+                            groups[nodegroup] = [];
+                        }
+                        groups[nodegroup].push(node);
+                    });
+                    
+                    return groups;
+                },
+                
+                groupNodesByStatus() {
+                    const groups = {
+                        'ALL_SUCCESS': [],
+                        'PARTIAL_SUCCESS': [],
+                        'ALL_FAILED': [],
+                        'UNKNOWN': []
+                    };
+                    
+                    this.filteredNodes.forEach(node => {
+                        if (node.connectivity_status === 'ALL_SUCCESS') {
+                            groups.ALL_SUCCESS.push(node);
+                        } else if (node.connectivity_status && node.connectivity_status.startsWith('PARTIAL_SUCCESS')) {
+                            groups.PARTIAL_SUCCESS.push(node);
+                        } else if (node.connectivity_status === 'ALL_FAILED') {
+                            groups.ALL_FAILED.push(node);
+                        } else {
+                            groups.UNKNOWN.push(node);
+                        }
+                    });
+                    
+                    // 移除空组
+                    Object.keys(groups).forEach(key => {
+                        if (groups[key].length === 0) {
+                            delete groups[key];
+                        }
+                    });
+                    
+                    return groups;
+                },
+                
+                drawConnections(ctx) {
+                    if (this.filteredNodes.length > 50 && this.showConnections === 'all') {
+                        // 节点太多时只显示部分连接
+                        return;
+                    }
+                    
+                    this.topologyNodes.forEach(sourceNode => {
+                        this.topologyNodes.forEach(targetNode => {
+                            if (sourceNode.node_ip !== targetNode.node_ip) {
+                                const successRate = this.getSuccessRate(sourceNode);
+                                let shouldDraw = false;
+                                let connectionColor = '#ccc';
+                                let lineWidth = 1;
+                                
+                                if (this.showConnections === 'all') {
+                                    shouldDraw = true;
+                                } else if (this.showConnections === 'success' && successRate >= 90) {
+                                    shouldDraw = true;
+                                } else if (this.showConnections === 'failed' && successRate < 70) {
+                                    shouldDraw = true;
+                                }
+                                
+                                if (shouldDraw) {
+                                    // Connection color and style based on success rate
+                                    if (successRate >= 90) {
+                                        connectionColor = '#4CAF50';
+                                        lineWidth = 2;
+                                    } else if (successRate >= 70) {
+                                        connectionColor = '#FF9800';
+                                        lineWidth = 1.5;
+                                    } else {
+                                        connectionColor = '#F44336';
+                                        lineWidth = 2;
+                                    }
+                                    
+                                    // 跨nodegroup连接使用虚线
+                                    const sourceGroup = sourceNode.nodegroup || 'primary';
+                                    const targetGroup = targetNode.nodegroup || 'primary';
+                                    const isCrossGroup = sourceGroup !== targetGroup;
+                                    
+                                    ctx.strokeStyle = connectionColor;
+                                    ctx.lineWidth = lineWidth;
+                                    ctx.globalAlpha = isCrossGroup ? 0.4 : 0.2;
+                                    
+                                    if (isCrossGroup) {
+                                        ctx.setLineDash([5, 5]);
+                                    } else {
+                                        ctx.setLineDash([]);
+                                    }
+                                    
+                                    ctx.beginPath();
+                                    ctx.moveTo(sourceNode.x, sourceNode.y);
+                                    ctx.lineTo(targetNode.x, targetNode.y);
+                                    ctx.stroke();
+                                    
+                                    ctx.setLineDash([]);
+                                }
+                            }
+                        });
+                    });
+                    ctx.globalAlpha = 1;
+                },
+                
+                drawNodes(ctx) {
+                    this.topologyNodes.forEach(node => {
+                        if (!node.isVisible) return;
+                        
+                        // 检查是否被搜索高亮
+                        const isHighlighted = this.highlightedNodes.includes(node.node_ip);
+                        const nodeRadius = node.radius || 20;
+                        
+                        // 简单的颜色编码
+                        let nodeColor = '#9E9E9E';
+                        if (node.connectivity_status === 'ALL_SUCCESS') {
+                            nodeColor = '#4CAF50';
+                        } else if (node.connectivity_status && node.connectivity_status.startsWith('PARTIAL_SUCCESS')) {
+                            nodeColor = '#FF9800';
+                        } else if (node.connectivity_status === 'ALL_FAILED') {
+                            nodeColor = '#F44336';
+                        }
+                        
+                        // 绘制节点
+                        ctx.fillStyle = nodeColor;
+                        ctx.beginPath();
+                        ctx.arc(node.x, node.y, nodeRadius, 0, 2 * Math.PI);
+                        ctx.fill();
+                        
+                        // 绘制边框
+                        ctx.strokeStyle = isHighlighted ? '#FFD700' : '#fff';
+                        ctx.lineWidth = isHighlighted ? 3 : 2;
+                        ctx.stroke();
+                        
+                        // 绘制标签
+                        if (nodeRadius >= 15) {
+                            ctx.fillStyle = '#fff';
+                            ctx.font = 'bold 10px Arial';
+                            ctx.textAlign = 'center';
+                            const successRate = this.getSuccessRate(node);
+                            ctx.fillText(`${successRate}%`, node.x, node.y + 3);
+                        }
+                        
+                        // 绘制节点名称
+                        if (this.filteredNodes.length <= 50 || isHighlighted) {
+                            ctx.fillStyle = '#fff';
+                            ctx.font = '12px Arial';
+                            ctx.textAlign = 'center';
+                            const shortName = this.getShortNodeName(node.node_name);
+                            ctx.fillText(shortName, node.x, node.y + nodeRadius + 15);
+                        }
+                    });
+                },
+                
+                getNodeColors(node) {
+                    // 基于状态的颜色编码
+                    let baseColor = '#9E9E9E';
+                    
+                    if (node.connectivity_status === 'ALL_SUCCESS') {
+                        baseColor = '#4CAF50'; // 绿色 - 健康
+                    } else if (node.connectivity_status && node.connectivity_status.startsWith('PARTIAL_SUCCESS')) {
+                        const successRate = this.getSuccessRate(node);
+                        if (successRate >= 80) {
+                            baseColor = '#8BC34A'; // 浅绿 - 良好
+                        } else if (successRate >= 60) {
+                            baseColor = '#FF9800'; // 橙色 - 警告
+                        } else {
+                            baseColor = '#FF5722'; // 深橙 - 严重警告
+                        }
+                    } else if (node.connectivity_status === 'ALL_FAILED') {
+                        baseColor = '#F44336'; // 红色 - 错误
+                    }
+                    
+                    return {
+                        main: baseColor,
+                        light: this.lightenColor(baseColor, 30),
+                        dark: this.darkenColor(baseColor, 20),
+                        shadow: this.darkenColor(baseColor, 40),
+                        border: '#ffffff'
+                    };
+                },
+                
+                drawNodeContent(ctx, node, radius, isHighlighted) {
+                    // 根据详细级别决定显示内容
+                    if (this.detailLevel === 'detailed' || radius >= 25 || isHighlighted) {
+                        // 显示节点名称
+                        ctx.fillStyle = isHighlighted ? '#FFD700' : '#333';
+                        ctx.font = `bold ${Math.max(10, radius * 0.3)}px Arial`;
+                        ctx.textAlign = 'center';
+                        ctx.shadowColor = 'rgba(255,255,255,0.8)';
+                        ctx.shadowBlur = 2;
+                        const shortName = this.getShortNodeName(node.node_name);
+                        ctx.fillText(shortName, node.x, node.y + radius + 18);
+                        ctx.shadowBlur = 0;
+                    }
+                    
+                    if (radius >= 15) {
+                        // 显示成功率
+                        ctx.fillStyle = '#fff';
+                        ctx.font = `bold ${Math.max(8, radius * 0.25)}px Arial`;
+                        ctx.textAlign = 'center';
+                        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                        ctx.shadowBlur = 1;
+                        ctx.fillText(`${this.getSuccessRate(node)}%`, node.x, node.y + 2);
+                        ctx.shadowBlur = 0;
+                    }
+                    
+                    // 网络流量指示器
+                    if (radius >= 20) {
+                        const connections = this.getConnectionCount(node);
+                        const trafficLevel = this.getTrafficLevel(connections);
+                        
+                        // 流量强度用颜色表示
+                        let trafficColor = '#666';
+                        if (trafficLevel === 'high') trafficColor = '#F44336';
+                        else if (trafficLevel === 'medium') trafficColor = '#FF9800';
+                        else trafficColor = '#4CAF50';
+                        
+                        const badgeX = node.x + radius - 8;
+                        const badgeY = node.y - radius + 8;
+                        
+                        ctx.fillStyle = trafficColor;
+                        ctx.beginPath();
+                        ctx.arc(badgeX, badgeY, 8, 0, 2 * Math.PI);
+                        ctx.fill();
+                        
+                        ctx.strokeStyle = '#fff';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        
+                        ctx.fillStyle = '#fff';
+                        ctx.font = 'bold 8px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(connections, badgeX, badgeY + 3);
+                    }
+                },
+                
+                drawClusterIndicator(ctx, node, radius) {
+                    const nodegroup = node.nodegroup || 'primary';
+                    const nodegroupGroups = this.groupNodesByNodegroup();
+                    const totalNodes = (nodegroupGroups[nodegroup] || []).length;
+                    
+                    // 绘制集群图标
+                    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y - radius - 15, 12, 0, 2 * Math.PI);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 10px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('⚡', node.x, node.y - radius - 10);
+                    
+                    // 显示节点数量
+                    ctx.fillStyle = nodegroup === 'primary' ? '#4CAF50' : '#2196F3';
+                    ctx.font = 'bold 12px Arial';
+                    ctx.fillText(`${totalNodes}`, node.x, node.y - radius - 25);
+                },
+                
+                getTrafficLevel(connections) {
+                    if (connections > 150) return 'high';
+                    if (connections > 50) return 'medium';
+                    return 'low';
+                },
+                
+                darkenColor(color, percent) {
+                    const num = parseInt(color.replace("#", ""), 16);
+                    const amt = Math.round(2.55 * percent);
+                    const R = Math.max(0, (num >> 16) - amt);
+                    const G = Math.max(0, (num >> 8 & 0x00FF) - amt);
+                    const B = Math.max(0, (num & 0x0000FF) - amt);
+                    return "#" + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+                },
+                
+                drawNodegroupCircles(ctx) {
+                    // 总是绘制nodegroup圆圈，不仅限于cluster布局
+                    if (this.nodegroupPanels.length === 0) return;
+                    
+                    this.nodegroupPanels.forEach(panel => {
+                        // 绘制nodegroup圆圈背景
+                        const gradient = ctx.createRadialGradient(
+                            panel.centerX, panel.centerY, panel.radius * 0.3,
+                            panel.centerX, panel.centerY, panel.radius
+                        );
+                        
+                        // 根据nodegroup设置不同颜色
+                        const colors = this.getNodegroupColors(panel.nodegroup);
+                        gradient.addColorStop(0, colors.innerGlow);
+                        gradient.addColorStop(0.6, colors.middleGlow);
+                        gradient.addColorStop(1, colors.outerGlow);
+                        
+                        // 填充圆圈背景
+                        ctx.fillStyle = gradient;
+                        ctx.beginPath();
+                        ctx.arc(panel.centerX, panel.centerY, panel.radius, 0, 2 * Math.PI);
+                        ctx.fill();
+                        
+                        // 绘制圆圈边框 - 使用虚线样式
+                        ctx.strokeStyle = colors.border;
+                        ctx.lineWidth = 4;
+                        ctx.setLineDash([15, 8]);
+                        ctx.globalAlpha = 0.8;
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        ctx.globalAlpha = 1;
+                        
+                        // 绘制nodegroup标签
+                        const labelY = panel.centerY - panel.radius - 25;
+                        const labelX = panel.centerX;
+                        
+                        // 标签背景 - 圆角矩形
+                        const labelWidth = 160;
+                        const labelHeight = 35;
+                        
+                        // 绘制标签背景
+                        ctx.fillStyle = colors.labelBg;
+                        ctx.shadowColor = 'rgba(0,0,0,0.3)';
+                        ctx.shadowBlur = 8;
+                        ctx.shadowOffsetY = 2;
+                        ctx.beginPath();
+                        this.drawRoundedRect(ctx, labelX - labelWidth/2, labelY - labelHeight/2, labelWidth, labelHeight, 18);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                        ctx.shadowOffsetY = 0;
+                        
+                        // 标签文字
+                        ctx.fillStyle = '#fff';
+                        ctx.font = 'bold 16px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(
+                            `${panel.nodegroup.toUpperCase()} GROUP`,
+                            labelX, labelY - 6
+                        );
+                        
+                        // 健康状态信息
+                        ctx.font = '13px Arial';
+                        ctx.fillText(
+                            `${panel.healthyCount}/${panel.nodeCount} 节点健康`,
+                            labelX, labelY + 10
+                        );
+                        
+                        // 在圆圈底部显示统计信息
+                        const statsY = panel.centerY + panel.radius + 20;
+                        
+                        // 统计信息背景
+                        const statsBg = colors.statsBg;
+                        const statsWidth = 120;
+                        const statsHeight = 25;
+                        
+                        ctx.fillStyle = statsBg;
+                        ctx.beginPath();
+                        this.drawRoundedRect(ctx, labelX - statsWidth/2, statsY - statsHeight/2, statsWidth, statsHeight, 12);
+                        ctx.fill();
+                        
+                        // 统计文字
+                        ctx.fillStyle = '#fff';
+                        ctx.font = 'bold 14px Arial';
+                        ctx.textAlign = 'center';
+                        
+                        const successRate = panel.nodeCount > 0 ? Math.round((panel.healthyCount / panel.nodeCount) * 100) : 0;
+                        ctx.fillText(`成功率: ${successRate}%`, labelX, statsY + 5);
+                        
+                        // 添加装饰性元素 - 小圆点
+                        this.drawDecorativeElements(ctx, panel);
+                    });
+                },
+                
+                getNodegroupColors(nodegroup) {
+                    const colorSchemes = {
+                        'primary': {
+                            innerGlow: 'rgba(76, 175, 80, 0.08)',
+                            middleGlow: 'rgba(76, 175, 80, 0.15)',
+                            outerGlow: 'rgba(76, 175, 80, 0.25)',
+                            border: '#4CAF50',
+                            labelBg: 'linear-gradient(135deg, #4CAF50, #66BB6A)',
+                            statsBg: 'rgba(76, 175, 80, 0.9)'
+                        },
+                        'secondary': {
+                            innerGlow: 'rgba(33, 150, 243, 0.08)',
+                            middleGlow: 'rgba(33, 150, 243, 0.15)',
+                            outerGlow: 'rgba(33, 150, 243, 0.25)',
+                            border: '#2196F3',
+                            labelBg: 'linear-gradient(135deg, #2196F3, #42A5F5)',
+                            statsBg: 'rgba(33, 150, 243, 0.9)'
+                        },
+                        'tertiary': {
+                            innerGlow: 'rgba(255, 152, 0, 0.08)',
+                            middleGlow: 'rgba(255, 152, 0, 0.15)',
+                            outerGlow: 'rgba(255, 152, 0, 0.25)',
+                            border: '#FF9800',
+                            labelBg: 'linear-gradient(135deg, #FF9800, #FFB74D)',
+                            statsBg: 'rgba(255, 152, 0, 0.9)'
+                        },
+                        'default': {
+                            innerGlow: 'rgba(158, 158, 158, 0.08)',
+                            middleGlow: 'rgba(158, 158, 158, 0.15)',
+                            outerGlow: 'rgba(158, 158, 158, 0.25)',
+                            border: '#9E9E9E',
+                            labelBg: 'linear-gradient(135deg, #9E9E9E, #BDBDBD)',
+                            statsBg: 'rgba(158, 158, 158, 0.9)'
+                        }
+                    };
+                    
+                    return colorSchemes[nodegroup] || colorSchemes['default'];
+                },
+                
+                drawRoundedRect(ctx, x, y, width, height, radius) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + radius, y);
+                    ctx.lineTo(x + width - radius, y);
+                    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+                    ctx.lineTo(x + width, y + height - radius);
+                    ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                    ctx.lineTo(x + radius, y + height);
+                    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+                    ctx.lineTo(x, y + radius);
+                    ctx.quadraticCurveTo(x, y, x + radius, y);
+                    ctx.closePath();
+                },
+                
+                drawDecorativeElements(ctx, panel) {
+                    // 在圆圈边缘绘制小装饰点
+                    const dotCount = 8;
+                    const colors = this.getNodegroupColors(panel.nodegroup);
+                    
+                    for (let i = 0; i < dotCount; i++) {
+                        const angle = (i / dotCount) * 2 * Math.PI;
+                        const dotX = panel.centerX + (panel.radius + 10) * Math.cos(angle);
+                        const dotY = panel.centerY + (panel.radius + 10) * Math.sin(angle);
+                        
+                        ctx.fillStyle = colors.border;
+                        ctx.globalAlpha = 0.6;
+                        ctx.beginPath();
+                        ctx.arc(dotX, dotY, 3, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                    ctx.globalAlpha = 1;
+                },
+                
+                lightenColor(color, percent) {
+                    const num = parseInt(color.replace("#", ""), 16);
+                    const amt = Math.round(2.55 * percent);
+                    const R = (num >> 16) + amt;
+                    const G = (num >> 8 & 0x00FF) + amt;
+                    const B = (num & 0x0000FF) + amt;
+                    return "#" + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+                        (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+                        (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1);
+                },
+                
+                getConnectionCount(node) {
+                    return node.connectivity_results_count || 0;
+                },
+                
+                handleCanvasMouseMove(event) {
+                    const canvas = this.$refs.topologyCanvas;
+                    const rect = canvas.getBoundingClientRect();
+                    const x = (event.clientX - rect.left - this.panX) / this.zoomLevel;
+                    const y = (event.clientY - rect.top - this.panY) / this.zoomLevel;
+                    
+                    // Check if mouse is over a node
+                    const hoveredNode = this.topologyNodes.find(node => {
+                        const distance = Math.sqrt((x - node.x) ** 2 + (y - node.y) ** 2);
+                        return distance <= node.radius;
+                    });
+                    
+                    if (hoveredNode) {
+                        this.showTooltip(event, hoveredNode);
+                    } else {
+                        this.hideTooltip();
+                    }
+                },
+                
+                showTooltip(event, node) {
+                    const tooltip = this.$refs.topologyTooltip;
+                    // Clear existing content
+                    while (tooltip.firstChild) {
+                        tooltip.removeChild(tooltip.firstChild);
+                    }
+                    // Build content safely
+                    const strong = document.createElement('strong');
+                    strong.textContent = this.getShortNodeName(node.node_name);
+                    tooltip.appendChild(strong);
+                    tooltip.appendChild(document.createElement('br'));
+                    tooltip.appendChild(document.createTextNode(`IP: ${node.node_ip}`));
+                    tooltip.appendChild(document.createElement('br'));
+                    tooltip.appendChild(document.createTextNode(`状态: ${this.getStatusText(node.connectivity_status)}`));
+                    tooltip.appendChild(document.createElement('br'));
+                    tooltip.appendChild(document.createTextNode(`成功率: ${this.getSuccessRate(node)}%`));
+                    tooltip.appendChild(document.createElement('br'));
+                    tooltip.appendChild(document.createTextNode(`连接: ${this.getConnectionsDisplay(node)}`));
+                    
+                    tooltip.style.display = 'block';
+                    tooltip.style.left = event.clientX + 10 + 'px';
+                    tooltip.style.top = event.clientY - 10 + 'px';
+                },
+                
+                hideTooltip() {
+                    const tooltip = this.$refs.topologyTooltip;
+                    tooltip.style.display = 'none';
+                },
+                
+                handleCanvasWheel(event) {
+                    event.preventDefault();
+                    const zoomFactor = event.deltaY > 0 ? 0.9 : 1.1;
+                    this.zoomLevel = Math.max(0.1, Math.min(3, this.zoomLevel * zoomFactor));
+                    this.drawTopology();
+                },
+                
+                zoomIn() {
+                    this.zoomLevel = Math.min(3, this.zoomLevel * 1.2);
+                    this.drawTopology();
+                },
+                
+                zoomOut() {
+                    this.zoomLevel = Math.max(0.1, this.zoomLevel / 1.2);
+                    this.drawTopology();
+                },
+                
+                resetZoom() {
+                    this.zoomLevel = 1;
+                    this.panX = 0;
+                    this.panY = 0;
+                    this.expandedNodegroups.clear();
+                    this.drawTopology();
+                },
+                
+                getDetailLevel() {
+                    const levels = {
+                        'overview': '总览模式 - 显示集群概况',
+                        'medium': '中等详细 - 显示主要节点',
+                        'detailed': '详细模式 - 显示所有节点'
+                    };
+                    return levels[this.detailLevel] || '总览模式';
+                },
+                
+                // 搜索和高亮功能
+                highlightSearchResults() {
+                    if (!this.searchQuery.trim()) {
+                        this.highlightedNodes = [];
+                        this.drawTopology();
+                        return;
+                    }
+                    
+                    const query = this.searchQuery.toLowerCase();
+                    this.highlightedNodes = this.filteredNodes.filter(node => 
+                        node.node_ip.toLowerCase().includes(query) ||
+                        node.node_name.toLowerCase().includes(query)
+                    ).map(node => node.node_ip);
+                    
+                    this.drawTopology();
+                },
+                
+                // 动画控制
+                toggleAnimation() {
+                    this.animationEnabled = !this.animationEnabled;
+                    if (this.animationEnabled) {
+                        this.startAnimation();
+                    } else {
+                        this.stopAnimation();
+                    }
+                },
+                
+                startAnimation() {
+                    const animate = () => {
+                        if (!this.animationEnabled) return;
+                        
+                        // 简单的旋转动画
+                        this.topologyNodes.forEach((node, index) => {
+                            const time = Date.now() * 0.001;
+                            const offset = Math.sin(time + index * 0.1) * 2;
+                            node.animationOffset = offset;
+                        });
+                        
+                        this.drawTopology();
+                        this.animationId = requestAnimationFrame(animate);
+                    };
+                    animate();
+                },
+                
+                stopAnimation() {
+                    if (this.animationId) {
+                        cancelAnimationFrame(this.animationId);
+                        this.animationId = null;
+                    }
+                },
+                
+                // 拖拽功能
+                handleMouseDown(event) {
+                    this.isDragging = true;
+                    this.lastMouseX = event.clientX;
+                    this.lastMouseY = event.clientY;
+                },
+                
+                handleMouseMove(event) {
+                    if (!this.isDragging) return;
+                    
+                    const deltaX = event.clientX - this.lastMouseX;
+                    const deltaY = event.clientY - this.lastMouseY;
+                    
+                    this.panX += deltaX;
+                    this.panY += deltaY;
+                    
+                    this.lastMouseX = event.clientX;
+                    this.lastMouseY = event.clientY;
+                    
+                    this.drawTopology();
+                },
+                
+                handleMouseUp() {
+                    this.isDragging = false;
+                },
+                
+                handleCanvasWheel(event) {
+                    event.preventDefault();
+                    const zoomFactor = event.deltaY > 0 ? 0.9 : 1.1;
+                    this.zoomLevel = Math.max(0.1, Math.min(3, this.zoomLevel * zoomFactor));
+                    this.drawTopology();
+                },
+                
+                zoomIn() {
+                    this.zoomLevel = Math.min(3, this.zoomLevel * 1.2);
+                    this.drawTopology();
+                },
+                
+                zoomOut() {
+                    this.zoomLevel = Math.max(0.1, this.zoomLevel / 1.2);
+                    this.drawTopology();
+                },
+                
+                resetZoom() {
+                    this.zoomLevel = 1;
+                    this.panX = 0;
+                    this.panY = 0;
+                    this.expandedNodegroups.clear();
+                    this.drawTopology();
+                },
+                
+                // 导出功能
+                exportTopology() {
+                    const canvas = this.$refs.topologyCanvas;
+                    const link = document.createElement('a');
+                    link.download = `network-topology-${new Date().toISOString().split('T')[0]}.png`;
+                    link.href = canvas.toDataURL();
+                    link.click();
+                },
+                
+                // 小地图功能
+                drawMiniMap() {
+                    const miniMap = this.$refs.miniMap;
+                    if (!miniMap || this.topologyNodes.length === 0) return;
+                    
+                    const ctx = miniMap.getContext('2d');
+                    miniMap.width = 200;
+                    miniMap.height = 150;
+                    
+                    ctx.clearRect(0, 0, miniMap.width, miniMap.height);
+                    
+                    // 绘制简化的节点
+                    const scaleX = miniMap.width / 800;
+                    const scaleY = miniMap.height / 600;
+                    
+                    this.topologyNodes.forEach(node => {
+                        let nodeColor = '#9E9E9E';
+                        if (node.connectivity_status === 'ALL_SUCCESS') {
+                            nodeColor = '#4CAF50';
+                        } else if (node.connectivity_status && node.connectivity_status.startsWith('PARTIAL_SUCCESS')) {
+                            nodeColor = '#FF9800';
+                        } else if (node.connectivity_status === 'ALL_FAILED') {
+                            nodeColor = '#F44336';
+                        }
+                        
+                        ctx.fillStyle = nodeColor;
+                        ctx.beginPath();
+                        ctx.arc(node.x * scaleX, node.y * scaleY, 2, 0, 2 * Math.PI);
+                        ctx.fill();
+                    });
+                    
+                    // 绘制视口框
+                    ctx.strokeStyle = '#2196F3';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(
+                        -this.panX * scaleX / this.zoomLevel,
+                        -this.panY * scaleY / this.zoomLevel,
+                        miniMap.width / this.zoomLevel,
+                        miniMap.height / this.zoomLevel
+                    );
+                },
+                
+                handleMiniMapClick(event) {
+                    const miniMap = this.$refs.miniMap;
+                    const rect = miniMap.getBoundingClientRect();
+                    const x = event.clientX - rect.left;
+                    const y = event.clientY - rect.top;
+                    
+                    const scaleX = 800 / miniMap.width;
+                    const scaleY = 600 / miniMap.height;
+                    
+                    this.panX = -(x * scaleX - 400) * this.zoomLevel;
+                    this.panY = -(y * scaleY - 300) * this.zoomLevel;
+                    
+                    this.drawTopology();
+                },
+                
+                sortBy(field) {
+                    if (this.sortField === field) {
+                        this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        this.sortField = field;
+                        this.sortDirection = 'asc';
+                    }
+                },
+                
+                getSortClass(field) {
+                    if (this.sortField !== field) return '';
+                    return this.sortDirection === 'asc' ? 'sort-asc' : 'sort-desc';
+                },
+                
+                getStatusPriority(status) {
+                    if (status === 'ALL_FAILED') return 4;
+                    if (status && status.includes('PARTIAL')) return 3;
+                    if (status === 'ALL_SUCCESS') return 1;
+                    return 2;
+                },
+                
+                handleCanvasClick(event) {
+                    const canvas = this.$refs.topologyCanvas;
+                    const rect = canvas.getBoundingClientRect();
+                    const x = (event.clientX - rect.left - this.panX) / this.zoomLevel;
+                    const y = (event.clientY - rect.top - this.panY) / this.zoomLevel;
+                    
+                    // 检查点击的节点
+                    const clickedNode = this.topologyNodes.find(node => {
+                        if (!node.isVisible) return false;
+                        const distance = Math.sqrt((x - node.x) ** 2 + (y - node.y) ** 2);
+                        return distance <= node.radius;
+                    });
+                    
+                    if (clickedNode) {
+                        const nodegroup = clickedNode.nodegroup || 'primary';
+                        
+                        // 如果是代表性节点且组未展开，则展开组
+                        if (clickedNode.isRepresentative && !this.expandedNodegroups.has(nodegroup)) {
+                            this.expandedNodegroups.add(nodegroup);
+                            this.drawTopology();
+                        } else {
+                            // 显示节点详情
+                            this.showNodeDetails(clickedNode);
+                        }
+                    } else {
+                        // 点击空白区域，折叠所有组
+                        this.expandedNodegroups.clear();
+                        this.drawTopology();
+                    }
+                }
+            },
+            
+            watch: {
+                activeTab(newTab) {
+                    if (newTab === 'topology') {
+                        this.drawTopology();
+                    } else if (newTab === 'pods') {
+                        this.loadPods();
+                    }
+                },
+                nodes() {
+                    if (this.activeTab === 'topology') {
+                        this.drawTopology();
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
