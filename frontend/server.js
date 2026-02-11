@@ -2298,6 +2298,14 @@ ${JSON.stringify(result.checks, null, 2)}
       { destination: sourcePodIP, targetType: 'eni', targetId: sourceNodeInfo.networkInterfaceId }
     ];
     const sourceCheck = await checkSubnetRoutesForEntries(sourceNodeInfo.subnetId, sourceRoutes, ec2Client);
+    if (!sourceCheck.success) {
+        return {
+            success: false,
+            message: '源子网路由表配置错误',
+            details: { sourceCheck },
+            routeErrorDetails: sourceCheck.routeErrorDetails
+        };
+    }
     const sourceTgwId = sourceCheck.results?.find(r => r.targetType === 'tgw')?.actualTarget;
 
     // 步骤2: 检查目标子网路由表
@@ -2306,6 +2314,14 @@ ${JSON.stringify(result.checks, null, 2)}
       { destination: targetPodIP, targetType: 'eni', targetId: targetNodeInfo.networkInterfaceId }
     ];
     const targetCheck = await checkSubnetRoutesForEntries(targetNodeInfo.subnetId, targetRoutes, ec2Client);
+    if (!targetCheck.success) {
+        return {
+            success: false,
+            message: '目标子网路由表配置错误',
+            details: { targetCheck },
+            routeErrorDetails: targetCheck.routeErrorDetails
+        };
+    }
     const targetTgwId = targetCheck.results?.find(r => r.targetType === 'tgw')?.actualTarget;
 
     // 验证TGW是否相同
@@ -2698,10 +2714,10 @@ ${JSON.stringify(result.checks, null, 2)}
             if (check.details && check.details.matchingPolicies) {
                 for (const matchingPolicy of check.details.matchingPolicies) {
                     if (matchingPolicy.ingressAllowed === false) {
-                        networkPolicyDetails += `NetworkPolicy ${matchingPolicy.name}中的ingress配置错误;`;
+                        networkPolicyDetails += `NetworkPolicy ${matchingPolicy.name}中的ingress配置阻止了源/目标ip;`;
                     }
                     if (matchingPolicy.egressAllowed === false) {
-                        networkPolicyDetails += `NetworkPolicy ${matchingPolicy.name}中的egress配置错误;`;
+                        networkPolicyDetails += `NetworkPolicy ${matchingPolicy.name}中的egress配置阻止了源/目标ip;`;
                     }
                 }
             }
