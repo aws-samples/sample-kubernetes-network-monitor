@@ -83,7 +83,7 @@ func main() {
 		namespace:    getEnvOrDefault("NAMESPACE", "monitoring"),
 		cronSchedule: getEnvOrDefault("CRON_SCHEDULE", "0 1 * * *"),
 		port:         getEnvOrDefault("PORT", "8080"),
-		ec2Region:    getEnvOrDefault("EC2_REGION", "eu-center-1"),
+		ec2Region:    getEnvOrDefault("EC2_REGION", "eu-central-1"),
 		cmdTimeout:   getEnvOrDefault("CMD_TIMEOUT", "10"),
 	}
 

@@ -56,17 +56,3 @@ spec:
             port: http-port
           initialDelaySeconds: 5
           periodSeconds: 10
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: network-monitor-frontend-service
-  namespace: monitoring
-spec:
-  type: LoadBalancer
-  ports:
-  - port: 80
-    targetPort: 5000
-    protocol: TCP
-  selector:
-    app: network-monitor-frontend

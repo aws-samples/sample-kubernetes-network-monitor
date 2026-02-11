@@ -1554,7 +1554,6 @@ class PodConnectivityDetector {
           (check.name.includes('源Pod状态检查') && !check.message.includes('无法获取Pod状态')) ||
           (check.name.includes('目标Pod状态检查') && !check.message.includes('无法获取Pod状态')) ||
           (check.name.includes('NetworkPolicies检查') && !check.message.includes('timeout of 10000ms exceeded')) ||
-          check.name.includes('iptables规则检查') ||
           check.name.includes('源节点安全组和NACL检查') ||
           check.name.includes('目标节点安全组和NACL检查') ||
           check.name.includes('路由表检查') ||
@@ -2707,8 +2706,6 @@ ${JSON.stringify(result.checks, null, 2)}
                 }
             }
             return 'NetworkPolicies检查失败, 请检查配置是否正确:' + networkPolicyDetails;
-          case 'iptables规则检查':
-            return 'iptables规则检查失败, 请确认是否有阻塞性配置';
           case '路由表检查':
             return '路由表检查失败, 请检查配置是否正确:' + check.routeErrorDetails;
           case 'TGW Peering检查':
